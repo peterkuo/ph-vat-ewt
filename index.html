@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-region="PH">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
   <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="ph-vat-ewt — a simple offline counter for phones, tablets and desktops.">
+  <meta name="description" content="Philippines 12% VAT inclusive/exclusive &amp; BIR Expanded Withholding Tax (EWT 2%/5%/10%) invoice and net cash receivable offline calculator.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="ph-vat-ewt">
-  <meta property="og:description" content="ph-vat-ewt — a simple offline counter for phones, tablets and desktops.">
-  <title>ph-vat-ewt</title>
+  <meta property="og:title" content="PH VAT 12% &amp; EWT Invoice">
+  <meta property="og:description" content="Calculate Philippines 12% VAT, BIR Form 2307 EWT (2% services, 5% rentals/prof., 10% prof.), and exact net cash receivable offline.">
+  <title>PH VAT 12% &amp; EWT Invoice</title>
   <!-- web:head -->
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/app-192.png">
@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./download.js"></script>
@@ -24,29 +25,280 @@
   <!-- /web:head -->
 </head>
 <body>
-  <main>
-    <header>
-      <strong dir="ltr">ph-vat-ewt</strong>
-      <small id="version" dir="ltr"></small>
-      <button id="help" aria-label="Help" aria-haspopup="dialog">?</button>
+  <main data-region="PH">
+    <header class="topbar">
+      <div class="brand">
+        <div class="title-row">
+          <strong id="appTitle" data-text="appTitle">PH VAT 12% &amp; EWT Invoice</strong>
+          <span class="region-badge" data-text="regionBadge">PH · BIR</span>
+        </div>
+        <span class="ver-wrap" dir="ltr">
+          <small id="version"></small>
+          <small class="beta-tag">· Beta</small>
+          <small class="byline">by TaiOne</small>
+        </span>
+      </div>
+      <div class="top-actions">
+        <button id="help" type="button" aria-label="Help &amp; BIR Rules" aria-haspopup="dialog">?</button>
+      </div>
     </header>
-    <output id="value" dir="ltr">0</output>
-    <section dir="ltr">
-      <button id="subtract" aria-label="−1">−</button>
-      <button id="add" aria-label="+1">+</button>
-    </section>
-    <button id="reset" data-text="clear">Clear</button>
+
+    <div id="lawExpiryBanner" class="expiry-banner" role="status" hidden>
+      <svg class="banner-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L2 20h20L12 3z"/><path d="M12 10v4"/><path d="M12 17h.01"/></svg>
+      <span data-text="expiryBanner"></span>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button id="tabCalc" type="button" role="tab" aria-selected="true" aria-controls="panelCalc" data-text="tabCalc">Calculator</button>
+      <button id="tabInvoice" type="button" role="tab" aria-selected="false" aria-controls="panelInvoice" data-text="tabInvoice">Invoice &amp; 2307</button>
+    </nav>
+
+    <div class="workspace">
+      <section id="panelCalc" class="panel is-active" aria-labelledby="tabCalc">
+        <div class="card hero-card mobile-hero" aria-live="polite">
+          <div class="hero-head">
+            <span id="mobileHeroLabel" class="label" data-text="heroNetLabel">Net Cash Receivable</span>
+            <span id="mobileStatusPill" class="status-pill">12% VAT · 2% EWT</span>
+          </div>
+          <output id="mobileHeroOutput" class="hero-output num" dir="ltr">₱55,000.00</output>
+          <div id="mobileHeroSub" class="sub-metric num" dir="ltr">Gross Invoice ₱56,000.00 − EWT ₱1,000.00 (BIR 2307)</div>
+        </div>
+
+        <div class="card controls-card">
+          <div class="field">
+            <div class="field-head">
+              <label for="amountInput" class="label" data-text="amountLabel">Amount (PHP ₱)</label>
+              <div class="preset-inline" role="group" aria-label="Quick amounts">
+                <button type="button" class="preset-chip" data-preset="10000">10k</button>
+                <button type="button" class="preset-chip" data-preset="25000">25k</button>
+                <button type="button" class="preset-chip" data-preset="50000">50k</button>
+                <button type="button" class="preset-chip" data-preset="100000">100k</button>
+              </div>
+            </div>
+            <div class="input-box">
+              <span class="currency-prefix" aria-hidden="true">₱</span>
+              <input id="amountInput" type="number" inputmode="decimal" min="0" max="1000000000" step="100" size="1" value="50000.00" dir="ltr">
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="label" data-text="dirLabel">Input Basis</span>
+            <div class="seg-3" role="group" aria-label="Calculation basis">
+              <button type="button" class="seg-btn" data-dir="excl" aria-pressed="true" data-text="dirExcl">Excl. VAT</button>
+              <button type="button" class="seg-btn" data-dir="incl" aria-pressed="false" data-text="dirIncl">Incl. VAT</button>
+              <button type="button" class="seg-btn" data-dir="net" aria-pressed="false" data-text="dirNet">Target Net</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="label" data-text="regimeLabel">Taxpayer VAT Status</span>
+            <div class="seg-2" role="group" aria-label="VAT status">
+              <button type="button" class="seg-btn" data-regime="vat12" aria-pressed="true" data-text="regimeVat12">VAT-Registered (12%)</button>
+              <button type="button" class="seg-btn" data-regime="nonvat" aria-pressed="false" data-text="regimeNonVat">Non-VAT (0% VAT)</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="label" data-text="ewtLabel">Expanded Withholding Tax (EWT · Form 2307)</span>
+            <div class="ewt-grid" role="group" aria-label="EWT rate presets">
+              <button type="button" class="ewt-btn" data-ewt="svc2" aria-pressed="true">
+                <strong>2%</strong>
+                <small data-text="ewtSvc2">Services / Contractors</small>
+                <span class="atc">WC157 / WI157</span>
+              </button>
+              <button type="button" class="ewt-btn" data-ewt="rent5" aria-pressed="false">
+                <strong>5%</strong>
+                <small data-text="ewtRent5">Rentals (Real / Equip.)</small>
+                <span class="atc">WC100 / WI100</span>
+              </button>
+              <button type="button" class="ewt-btn" data-ewt="prof5" aria-pressed="false">
+                <strong>5%</strong>
+                <small data-text="ewtProf5">Prof. Fee (≤ ₱3M)</small>
+                <span class="atc">WI010</span>
+              </button>
+              <button type="button" class="ewt-btn" data-ewt="prof10" aria-pressed="false">
+                <strong>10%</strong>
+                <small data-text="ewtProf10">Prof. Fee (&gt; ₱3M / Corp)</small>
+                <span class="atc">WC010 / WI011</span>
+              </button>
+              <button type="button" class="ewt-btn" data-ewt="goods1" aria-pressed="false">
+                <strong>1%</strong>
+                <small data-text="ewtGoods1">Goods Supplier</small>
+                <span class="atc">WC158 / WI158</span>
+              </button>
+              <button type="button" class="ewt-btn" data-ewt="none0" aria-pressed="false">
+                <strong>0%</strong>
+                <small data-text="ewtNone0">No EWT (B2C / Exempt)</small>
+                <span class="atc">N/A</span>
+              </button>
+            </div>
+          </div>
+
+          <details id="detailsBox" class="details-box">
+            <summary data-text="detailsSummary">Optional Invoice &amp; BIR 2307 Details (Local only)</summary>
+            <div class="details-grid">
+              <label class="mini-field">
+                <span data-text="sellerNameLabel">Supplier / Payee Name</span>
+                <input id="sellerName" type="text" size="1" maxlength="80" autocomplete="off" placeholder="Optional">
+              </label>
+              <label class="mini-field">
+                <span data-text="sellerTinLabel">Supplier TIN</span>
+                <input id="sellerTin" type="text" size="1" maxlength="32" autocomplete="off" placeholder="000-000-000-000" dir="ltr">
+              </label>
+              <label class="mini-field">
+                <span data-text="buyerNameLabel">Buyer / Withholding Agent</span>
+                <input id="buyerName" type="text" size="1" maxlength="80" autocomplete="off" placeholder="Optional">
+              </label>
+              <label class="mini-field">
+                <span data-text="buyerTinLabel">Buyer TIN</span>
+                <input id="buyerTin" type="text" size="1" maxlength="32" autocomplete="off" placeholder="000-000-000-000" dir="ltr">
+              </label>
+              <label class="mini-field">
+                <span data-text="invoiceNoLabel">Service Invoice No.</span>
+                <input id="invoiceNo" type="text" size="1" maxlength="32" autocomplete="off" placeholder="SI-2026-001" dir="ltr">
+              </label>
+              <label class="mini-field">
+                <span data-text="invoiceDateLabel">Invoice Date (UTC)</span>
+                <input id="invoiceDate" type="date" size="1" dir="ltr">
+              </label>
+              <label class="mini-field span-2">
+                <span data-text="itemDescLabel">Service / Goods Description</span>
+                <input id="itemDesc" type="text" size="1" maxlength="100" autocomplete="off" placeholder="Consulting / Contracted Services">
+              </label>
+            </div>
+          </details>
+
+          <div class="action-row">
+            <button id="copySummaryBtn" type="button" class="btn-primary">
+              <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span data-text="copySummary">Copy Summary</span>
+            </button>
+            <button id="loadSampleBtn" type="button" class="btn-secondary" data-text="loadSample">Load Sample</button>
+            <button id="resetBtn" type="button" class="btn-ghost" data-text="resetBtn">Reset</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="panelInvoice" class="panel right-col" aria-labelledby="tabInvoice">
+        <div class="card hero-card desktop-hero" aria-live="polite">
+          <div class="hero-head">
+            <span id="heroLabel" class="label" data-text="heroNetLabel">Net Cash Receivable</span>
+            <span id="statusPill" class="status-pill">12% VAT · 2% EWT (WC157)</span>
+          </div>
+          <output id="heroOutput" class="hero-output num" dir="ltr">₱55,000.00</output>
+          <div id="heroSub" class="sub-metric num" dir="ltr">Gross Invoice ₱56,000.00 − EWT ₱1,000.00 (BIR 2307)</div>
+          <p id="targetDeltaNote" class="delta-note num" hidden></p>
+
+          <div class="breakdown-grid">
+            <div class="bd-cell">
+              <span id="bdLabelBase" data-text="bdBase">Vatable Sales (Net of VAT)</span>
+              <strong id="bdValBase" class="num" dir="ltr">₱50,000.00</strong>
+            </div>
+            <div class="bd-cell">
+              <span id="bdLabelVat" data-text="bdVat">+12% VAT</span>
+              <strong id="bdValVat" class="num" dir="ltr">₱6,000.00</strong>
+            </div>
+            <div class="bd-cell">
+              <span data-text="bdGross">Total Invoice Amount</span>
+              <strong id="bdValGross" class="num" dir="ltr">₱56,000.00</strong>
+            </div>
+            <div class="bd-cell warn-cell">
+              <span id="bdLabelEwt">−EWT (2% · WC157)</span>
+              <strong id="bdValEwt" class="num" dir="ltr">−₱1,000.00</strong>
+            </div>
+          </div>
+        </div>
+
+        <article id="invoiceSheet" class="card invoice-sheet" aria-label="BIR Service Invoice Preview">
+          <div class="inv-head">
+            <div>
+              <div id="docTitle" class="inv-title" data-text="docTitle">SERVICE INVOICE &amp; EWT SUMMARY</div>
+              <div class="inv-sub" data-text="docSubtitle">Philippines BIR Format Reference (EOPT Act RA 11976 · Form 2307)</div>
+            </div>
+            <div class="inv-meta num" dir="ltr">
+              <span id="docInvNo">SI-2026-001</span>
+              <span id="docInvDate">2026-12-27</span>
+            </div>
+          </div>
+
+          <div class="inv-parties">
+            <div class="party-box">
+              <strong id="docSellerName">Supplier / Payee (Optional)</strong>
+              <span id="docSellerTin" class="num" dir="ltr">TIN: —</span>
+            </div>
+            <div class="party-box">
+              <strong id="docBuyerName">Buyer / Withholding Agent (Optional)</strong>
+              <span id="docBuyerTin" class="num" dir="ltr">TIN: —</span>
+            </div>
+          </div>
+
+          <table class="inv-table">
+            <thead>
+              <tr>
+                <th data-text="docLineDesc">Description</th>
+                <th class="num" data-text="docLineAmount">Amount (PHP)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td id="docDescCell">Professional / Contracted Services</td>
+                <td id="docCellBase" class="num" dir="ltr">₱50,000.00</td>
+              </tr>
+              <tr>
+                <td id="docRowBaseLabel">Vatable Sales (Net of 12% VAT)</td>
+                <td id="docRowBaseVal" class="num" dir="ltr">₱50,000.00</td>
+              </tr>
+              <tr>
+                <td id="docRowVatLabel">Add: Value-Added Tax (12% VAT)</td>
+                <td id="docRowVatVal" class="num" dir="ltr">₱6,000.00</td>
+              </tr>
+              <tr class="row-gross">
+                <td data-text="docRowGross">Total Invoice Amount (Gross)</td>
+                <td id="docRowGrossVal" class="num" dir="ltr">₱56,000.00</td>
+              </tr>
+              <tr class="row-ewt">
+                <td id="docRowEwtLabel">Less: Creditable Withholding Tax (BIR 2307 · 2%)</td>
+                <td id="docRowEwtVal" class="num" dir="ltr">−₱1,000.00</td>
+              </tr>
+              <tr class="row-net">
+                <td data-text="docRowNet">Net Cash Receivable</td>
+                <td id="docRowNetVal" class="num" dir="ltr">₱55,000.00</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="inv-foot">
+            <span id="docQuarterNote" class="quarter-note num">BIR Form 2307 Quarter: Q4 2026 · Quarterly 1601-EQ deadline: 2027-01-31</span>
+            <button id="printBtn" type="button" class="btn-secondary print-btn">
+              <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              <span data-text="printInvoice">Print / A4 PDF</span>
+            </button>
+          </div>
+        </article>
+
+        <p id="disclaimerShort" class="disclaimer" data-text="disclaimerShort"></p>
+      </section>
+    </div>
   </main>
+
   <dialog aria-labelledby="guide">
     <form method="dialog">
-      <h2 id="guide" data-text="help">Help</h2>
+      <h2 id="guide" data-text="help">Help &amp; BIR Rules</h2>
       <button id="close" aria-label="Close">×</button>
     </form>
-    <div class="lang-row">
-      <label for="language" data-text="language">Language</label>
-      <select id="language" aria-label="Language"></select>
-    </div>
     <button id="share" type="button" data-text="share">Share</button>
+
+    <section class="help-section">
+      <h3 data-text="rulesHeading">Philippines 2025–2026 BIR Rules</h3>
+      <p data-text="rulesVatNote"></p>
+      <p data-text="rulesEwtNote"></p>
+    </section>
+
+    <section class="help-section">
+      <h3 data-text="regionHeading">Applicable Region &amp; Disclaimer</h3>
+      <p data-text="regionNotice"></p>
+    </section>
+
     <!-- web:install -->
     <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
     <p data-text="browserUpdates"></p>
@@ -72,11 +324,15 @@
       <p data-text="author"></p>
       <div class="footer-links">
         <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
-        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=ph-vat-ewt&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=ph-vat-ewt&amp;v=v001&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
         <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
       </div>
     </footer>
   </dialog>
-  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="undoBtn" type="button" hidden data-text="undo">Undo</button>
+  </div>
 </body>
 </html>

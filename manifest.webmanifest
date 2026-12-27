@@ -1,6 +1,6 @@
 {
-  "name": "ph-vat-ewt",
-  "short_name": "ph-vat-ewt",
+  "name": "PH VAT 12% & EWT Invoice",
+  "short_name": "PH VAT & EWT",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

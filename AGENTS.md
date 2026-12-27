@@ -1,25 +1,20 @@
 # ph-vat-ewt 專案規則
 
-此為獨立的 GitHub Pages Web App。先讀全域指示指定的共用庫，或相鄰的 ../webapp-kit/AGENTS.md 及其共用章節。無法存取時，讀 [完整規則快照](docs/WEBAPP-RULES.md)。本專案的具體例外優先。用繁體中文溝通。
+此為獨立的 GitHub Pages Web App（`(A)` 類硬法規／硬格式地區限定 App，`data-region="PH"`，Philippines）。先讀全域指示指定的共用庫，或相鄰的 `../webapp-kit/AGENTS.md` 及其共用章節。無法存取時，讀 [完整規則快照](docs/WEBAPP-RULES.md)。本專案的具體例外優先。用繁體中文溝通。
 
-- 每次施工先依共用開工流程檢查規範更新。已登記時從共用庫執行 `node tools/audit.mjs changes ph-vat-ewt`，核對收件匣和適用範圍。無可靠基準時重讀完整原文。再按固定順序查本專案的 `README.md`、`docs/HANDOFF.md`、`docs/KNOWLEDGE.md`（**必先完整讀完第一層「願景／憲法／真人原話」與第二層「給人看的技術真相」，絕不擅改真人原話與憲法**）、`docs/RIGHTS.md` 和 Git 工作區；預設嚴格隔離不讀其他專案。保留既有修改。討論定案、出現隱性技術取捨、解坑或換題時依共用庫 `docs/KNOWLEDGE.md` 自動記錄重點並定期壓縮；使用者說「`收尾`」時依共用庫標準收尾 SOP 一次完成交接、知識更新、未提交盤點、釋鎖與共通規範建議。新偏好依共用流程維護，不在多個專案重複改寫。
-- 只有本產品負責窗口可依授權改本產品。直接討論、指定文件化、疑慮、取捨與回顧依共用庫的私人工作紀錄規範辦理。先累積的事項待確認後才施工。跨案問題回報，不代改其他 App。
-- 從本機總覽的本產品頁查待確認續談，換題時記下進度並主動確認是否續談。文件化要核對可從該頁找到。整理最有價值的產品特色，供公開清單徵詢。可質疑共通規範，與相關窗口及使用者討論，由使用者定案。
-- 模仿實物前先查使用說明、釐清使用場景，有疑問先討論再實作。
-- 先與使用者來回討論。涉及操作配置時先依使用頻率確認大致版面，擬真與人體工學有衝突或手機有實物沒有的優勢時，先討論取捨。確認範圍後問「要開始實做嗎？」等明確同意才實作。
-- 計數器、加號圖示只是起點。依使用者需求替換核心功能、補齊各語系文字和實測，更新交接與授權文件。不要直接發布示範內容。
-- App 交付內容修改後先核對 origin/main，第一次預覽前執行 `node tools/prepare-preview.mjs` 編下一版並建置單檔，再跑`node --test tools/verify.mjs` 及產品測試，確認離線檔與來源同步。用 `node tools/preview.mjs` 預覽。提供預覽後問「要不要 git & gh？」未獲同意先保留工作區，不暫存或提交。只同意 Git 就只做本機提交。
-- 明確同意 Git 與 GH 後才依共用流程存檔並發布。確認該 App 的 GitHub 目的地、隱私、授權與 Pages 設定，乾淨的 main 使用 `node tools/publish.mjs`，只核對並使用已預覽的版號，不再加一。另行等待 Pages 部署並核對線上版號及離線檔。
+## 領域分類與合規重點
 
-## 新舊 App 交付重點
+- **類別與地區代碼**：**(A) 類硬法規地區限定**，適用地區代碼 **`PH`（Philippines）**，依菲律賓國稅局（BIR）NIRC Sec. 106/108、EOPT Act（RA 11976）與 RR 2-98／RR 11-2018 預扣稅規定設計。
+- **語系規則（R127）**：目前為 **`v001 · Beta`**，採單語 **`['en']`**（`APP_LANGS = ['en']`），強制隱藏 `#language` 選單（`<header>` 與「？」內皆不顯示），維持手機頂列單行 `≤ 56px`。摘除 `Beta` 轉正式版前必補齊全 18 語系 UI。
+- **法規常數與免責（R130）**：`calc.js` 導出 `LAW_META`（`region: 'PH'`、`taxYear: '2025-2026'`、`reviewDue: '2026-12-31'` 等）；過期時顯示 `#lawExpiryBanner` 低調黃條但保持開放試算。結果區緊鄰處與「？」內皆備齊免責三要素。
+- **雙導流與分享（R110 / R053）**：`#moreApps`（`https://peterkuo.github.io/webApps/`）只放「？」底部；本 App 屬個人／商業試算工具，依 R053 將 `#share` 放「？」頂端。
+- **整數與時間安全（R132）**：金額一律以整數分（centavos）運算確保 `vatableSalesCents + vatCents === grossInvoiceCents` 與 `grossInvoiceCents - ewtCents === netCashCents` 零尾差守恆；`reviewDue` 與 BIR 2307 季度／期限採 `Date.UTC()`。
 
-- 版號用小寫 `v` 加至少三位十進位整數，不足補零。第 22 版為 `v022`，超過 999 保留全部位數。頁面、離線版與目錄應一致。
+## 施工與驗證指令
 
-- 從瀏覽器及公開清單開啟工具自動查版，從工具自己的主畫面或獨立安裝圖示啟動則只在問號按「檢查更新並安裝」才更新。快取隔離，失敗保留原版，使用中不中斷，下載 HTML 固定版本。
-- 保留「？」歷史版本。依共用規範核對前次正式發布、固定單檔、版本隔離與排除清單。發布後驗證 history/index.json 及開啟和下載，勿將舊版各自登錄目錄。
-- 依主要用途評估裝置及實體鍵盤，手持工具頂部重要文字與控制項保留安全區外的額外間距。實測 Safari、主畫面、直橫向與工具列伸縮。保留對應測試，修改排版時一併驗證。
-- 公開收錄的工具發布前填妥 `tools/directory-names.json` 的 18 個當地名稱，繁簡中文均須含中文，不用專案代號或英文整批代填，並在 README 放入已核對的公開目錄連結。私人案只登記本機。公開工具每次存檔並發布都要自動同步 GitHub 公開 webApps 目錄與 Local 測試清單。已收錄工具純版號更新依 R023 從共用庫執行 `node tools/publish-app.mjs <資料夾> --publish`，由程式同步、分別驗收並讀取 JSON 回條。已發布只補同步用 `--sync`，不另喚醒 AI。新收錄及文案變更另行核對。
-
-## 本專案特有需求
-
-由接手 AI 依需求填入。
+- 修改後依序執行：
+  1. `node tools/prepare-preview.mjs`
+  2. `node --test tools/verify.mjs`
+  3. `node ../webapp-kit/tools/stability-lint.mjs . --strict`
+  4. `node ../webapp-kit/tools/stability-smoke.mjs .`
+- 公開清單 `tools/directory-names.json` 必須維持 18 語系完整在地名稱並註明適用地區（Philippines）。

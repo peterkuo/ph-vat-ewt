@@ -1,8 +1,8 @@
 'use strict';
 
-// Adapt this guard when replacing the counter. Preserve any work in progress.
+// Calculator state is immediately saved per input; safe to apply updates on demand.
 function canApplyUpdate() {
-  return count === 0;
+  return true;
 }
 
 const fromWebApps = (typeof window !== 'undefined' && window.__fromWebApps === true) ||
@@ -21,7 +21,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const button = document.getElementById('update');
   const status = document.getElementById('updateStatus');
   const workers = navigator.serviceWorker;
-  workers.register('./sw.js', {updateViaCache:'none'})
+  workers.register('./sw.js', { updateViaCache: 'none' })
     .catch(error => console.warn('Offline cache unavailable', error));
 
   function report(key) {
@@ -46,7 +46,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       } else {
         reg.active.postMessage(msg);
       }
-    }).catch(()=>{});
+    }).catch(() => {});
   }
   const hint = document.querySelector('[data-text="browserUpdates"]');
   if (installedMode && hint) {
@@ -113,13 +113,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   if (typeof window === 'undefined' || location.origin !== 'https://peterkuo.github.io' ||
       !['/ph-vat-ewt/', '/ph-vat-ewt/index.html'].includes(location.pathname)) return;
   const labels = {
-    en: 'Online page views only', 'zh-TW': '只統計線上頁面瀏覽', 'zh-CN': '仅统计在线页面浏览',
-    ja: 'オンラインのページ閲覧のみ', ko: '온라인 페이지 조회만 집계',
-    es: 'Solo visitas en línea', pt: 'Apenas visitas online', fr: 'Consultations en ligne uniquement',
-    de: 'Nur Online-Seitenaufrufe', it: 'Solo visualizzazioni online', ru: 'Только просмотры онлайн',
-    tr: 'Yalnızca çevrimiçi sayfa görüntülemeleri', ar: 'مشاهدات الصفحة عبر الإنترنت فقط',
-    hi: 'केवल ऑनलाइन पेज व्यू', bn: 'শুধু অনলাইন পৃষ্ঠা দর্শন',
-    id: 'Hanya kunjungan halaman daring', vi: 'Chỉ đếm lượt xem trực tuyến', th: 'นับเฉพาะการเข้าชมหน้าออนไลน์'
+    en: 'Online page views only'
   };
   function notice() {
     const status = document.getElementById('updateStatus');
@@ -128,14 +122,9 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     note.dir = 'auto';
     note.style.display = 'block';
     note.style.overflowWrap = 'anywhere';
-    function translate() {
-      const lang = document.documentElement.lang.replace(/^zh-Hant.*$/, 'zh-TW').replace(/^zh-Hans.*$/, 'zh-CN');
-      note.textContent = (labels[lang] || labels.en) + ' · GoatCounter';
-    }
-    translate();
+    note.textContent = labels.en + ' · GoatCounter';
     status.after(note);
-    new MutationObserver(translate).observe(document.documentElement, {attributes:true, attributeFilter:['lang']});
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', notice, {once:true});
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', notice, { once: true });
   else notice();
 })();
