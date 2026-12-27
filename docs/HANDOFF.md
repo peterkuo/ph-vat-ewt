@@ -47,3 +47,11 @@
 
 - 由 **GH 發布員**單線執行 GitHub 建倉、推送 `main`、啟用 Pages、檢查線上 `v001` 與投遞 `directory-queue`。
 - 未來摘除 `Beta` 轉正式版前，補齊全 18 語系 UI 並通過黑盒假人驗貨（`PERSONA-QA.md`）。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-27T14:51:50.831Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/ph-vat-ewt（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/ph-vat-ewt/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs ph-vat-ewt --sync --queue` 投遞至 `webApps` 待合批收錄。
