@@ -1,408 +1,470 @@
 'use strict';
 
-const el = id => document.getElementById(id);
-const stateKey = 'ph-vat-ewt.state.v1';
-const dialog = document.querySelector('dialog');
-const toast = el('toast');
-const toastText = el('toastText');
-const undoBtn = el('undoBtn');
+(() => {
+  const calc = globalThis.phVatEwtCalc;
+  const shell = globalThis.calcKitShell;
+  const desc = globalThis.CalculatorDescriptor;
+  if (!calc || !shell || !desc) return;
 
-const DEFAULT_STATE = Object.freeze({
-  schemaVersion: 1,
-  amountCents: 5_000_000, // PHP 50,000.00 default realistic example
-  direction: 'excl',
-  regime: 'vat12',
-  ewtPreset: 'svc2',
-  sellerName: '',
-  sellerTin: '',
-  buyerName: '',
-  buyerTin: '',
-  invoiceNo: '',
-  itemDesc: '',
-  invoiceDate: ''
-});
+  const { STORAGE_KEYS, PRESETS } = calc;
+  const FIELD_IDS = (desc.inputs || []).map(f => f.id);
+  const DEFAULT_STATE = Object.freeze(
+    Object.fromEntries((desc.inputs || []).map(f => [f.id, String(f.default)]))
+  );
 
-const SAMPLE_STATE = Object.freeze({
-  schemaVersion: 1,
-  amountCents: 75_000_00, // PHP 75,000.00
-  direction: 'excl',
-  regime: 'vat12',
-  ewtPreset: 'prof10',
-  sellerName: 'Manila Digital Advisory Inc.',
-  sellerTin: '009-412-880-000',
-  buyerName: 'Metro Ayala Holdings Corp.',
-  buyerTin: '000-183-902-000',
-  invoiceNo: 'SI-2026-0418',
-  itemDesc: 'Systems Architecture & Tax Compliance Consulting',
-  invoiceDate: '2026-12-27'
-});
+  const ATC_BY_TIER = Object.freeze({
+    none0: 'N/A',
+    goods1: 'WC158 / WI158',
+    svc2: 'WC157 / WI157',
+    rent5: 'WC100 / WI100',
+    prof5: 'WI010',
+    prof10: 'WC010 / WI011',
+    prof15: 'WC011'
+  });
 
-let state = loadState();
-let activeTab = 'calc';
-let undoSnapshot = null;
-let toastTimer = 0;
-
-function showToast(message, options = {}) {
-  if (!toast || !toastText) return;
-  const durationMs = options.durationMs ?? (options.canUndo ? 4000 : 2000);
-  clearTimeout(toastTimer);
-  toastText.textContent = String(message ?? '');
-  if (options.canUndo && undoBtn) {
-    undoBtn.hidden = false;
-  } else if (undoBtn) {
-    undoBtn.hidden = true;
-  }
-  if (typeof toast.showPopover === 'function') {
-    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
-    try { toast.showPopover(); } catch {}
-  }
-  toast.classList.add('show');
-  toastTimer = setTimeout(() => {
-    toast.classList.remove('show');
-    if (undoBtn) undoBtn.hidden = true;
-    if (typeof toast.hidePopover === 'function') {
-      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
-    }
-  }, durationMs);
-}
-
-function loadState() {
-  try {
-    const raw = localStorage.getItem(stateKey);
-    if (!raw) return normalizeState(DEFAULT_STATE);
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return normalizeState(DEFAULT_STATE);
-    return normalizeState(parsed);
-  } catch {
-    return normalizeState(DEFAULT_STATE);
-  }
-}
-
-function saveState() {
-  try {
-    localStorage.setItem(stateKey, JSON.stringify({ ...state, schemaVersion: 1 }));
-  } catch {
-    // Ignore storage quota or private mode restrictions cleanly.
-  }
-}
-
-function currentLang() {
-  return detectLanguage(navigator.languages, navigator.language);
-}
-
-function applyLabels() {
-  const code = currentLang();
-  const t = messages[code];
-  document.documentElement.lang = code;
-  document.documentElement.dir = 'ltr';
-  document.title = t.appTitle;
-
-  const verNode = el('version');
-  if (verNode && typeof RELEASE === 'string') verNode.textContent = RELEASE;
-
-  for (const node of document.querySelectorAll('[data-text]')) {
-    const key = node.dataset.text;
-    if (Object.hasOwn(t, key)) node.textContent = t[key];
-  }
-  const helpBtn = el('help');
-  if (helpBtn) helpBtn.setAttribute('aria-label', t.help);
-  const closeBtn = el('close');
-  if (closeBtn) closeBtn.setAttribute('aria-label', t.close);
-  const moreApps = el('moreApps');
-  if (moreApps) moreApps.setAttribute('aria-label', t.moreAppsAria);
-  const fb = el('feedback');
-  if (fb) {
-    const ver = typeof RELEASE === 'string' ? RELEASE : 'v001';
-    const params = new URLSearchParams({ app: 'ph-vat-ewt', v: ver, lang: code });
-    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
-  }
-}
-
-function setMobileTab(tab) {
-  activeTab = tab === 'invoice' ? 'invoice' : 'calc';
-  const isCalc = activeTab === 'calc';
-  el('tabCalc').setAttribute('aria-selected', String(isCalc));
-  el('tabInvoice').setAttribute('aria-selected', String(!isCalc));
-  el('panelCalc').classList.toggle('is-active', isCalc);
-  el('panelInvoice').classList.toggle('is-active', !isCalc);
-}
-
-function buildPlainSummary(res, t) {
-  const lines = [
-    `PH ${res.regime === 'vat12' ? '12% VAT' : 'Non-VAT'} & EWT Summary`,
-    `${res.regime === 'vat12' ? t.bdBase : t.bdBaseNonVat}: ${formatPhp(res.vatableSalesCents)}`,
-    `${res.regime === 'vat12' ? t.bdVat : t.bdVatZero}: ${formatPhp(res.vatCents)}`,
-    `${t.bdGross}: ${formatPhp(res.grossInvoiceCents)}`,
-    `EWT (${res.ewtRatePct}% · ${res.ewtAtc}): −${formatPhp(res.ewtCents)}`,
-    `${t.heroNetLabel}: ${formatPhp(res.netCashCents)}`
-  ];
-  if (state.invoiceNo.trim()) lines.splice(1, 0, `Invoice No: ${state.invoiceNo.trim()}`);
-  return lines.join('\n');
-}
-
-function render() {
-  const t = messages[currentLang()];
-  state = normalizeState(state);
-  const res = calculatePhTax(state);
-
-  // Cross-year review warning (R130): show subtle yellow banner when past LAW_META.reviewDue, keep open.
-  const expiryBanner = el('lawExpiryBanner');
-  if (expiryBanner) {
-    expiryBanner.hidden = !isReviewDue(new Date(), LAW_META);
+  function createDefaultState() {
+    return { ...DEFAULT_STATE };
   }
 
-  // Toggle pressed states
-  for (const btn of document.querySelectorAll('[data-dir]')) {
-    btn.setAttribute('aria-pressed', String(btn.dataset.dir === state.direction));
-  }
-  for (const btn of document.querySelectorAll('[data-regime]')) {
-    btn.setAttribute('aria-pressed', String(btn.dataset.regime === state.regime));
-  }
-  for (const btn of document.querySelectorAll('[data-ewt]')) {
-    btn.setAttribute('aria-pressed', String(btn.dataset.ewt === state.ewtPreset));
-  }
-  for (const chip of document.querySelectorAll('[data-preset]')) {
-    const presetCents = Math.round(Number(chip.dataset.preset) * 100);
-    chip.setAttribute('aria-pressed', String(presetCents === state.amountCents));
-  }
-
-  // Sync numeric and detail inputs if not actively focused
-  const amountInput = el('amountInput');
-  if (document.activeElement !== amountInput) {
-    amountInput.value = formatPhpNumber(state.amountCents);
-  }
-  const detailIds = ['sellerName', 'sellerTin', 'buyerName', 'buyerTin', 'invoiceNo', 'itemDesc', 'invoiceDate'];
-  for (const id of detailIds) {
-    const input = el(id);
-    if (input && document.activeElement !== input) {
-      input.value = state[id] || '';
-    }
-  }
-
-  // Hero labels & metrics (mobile + desktop)
-  const isVat = res.regime === 'vat12';
-  const vatPill = isVat ? '12% VAT' : 'Non-VAT';
-  const ewtPill = res.ewtRatePct > 0 ? `${res.ewtRatePct}% EWT (${res.ewtAtc})` : '0% EWT';
-  const pillText = `${vatPill} · ${ewtPill}`;
-  const netStr = formatPhp(res.netCashCents);
-  const grossStr = formatPhp(res.grossInvoiceCents);
-  const ewtStr = formatPhp(res.ewtCents);
-  const subText = t.heroSub.replaceAll('{gross}', grossStr).replaceAll('{ewt}', ewtStr);
-  const netLabel = isVat ? t.heroNetLabel : t.heroNetNonVatLabel;
-
-  el('mobileHeroLabel').textContent = netLabel;
-  el('mobileStatusPill').textContent = pillText;
-  el('mobileHeroOutput').textContent = netStr;
-  el('mobileHeroSub').textContent = subText;
-
-  el('heroLabel').textContent = netLabel;
-  el('statusPill').textContent = pillText;
-  el('heroOutput').textContent = netStr;
-  el('heroSub').textContent = subText;
-
-  const deltaNode = el('targetDeltaNote');
-  if (res.direction === 'net' && res.targetDeltaCents !== 0) {
-    const sign = res.targetDeltaCents > 0 ? '+' : '−';
-    const absDelta = formatPhp(Math.abs(res.targetDeltaCents));
-    deltaNode.textContent = t.targetDeltaNote.replaceAll('{delta}', `${sign}${absDelta}`);
-    deltaNode.hidden = false;
-  } else {
-    deltaNode.hidden = true;
-  }
-
-  // Breakdown cards
-  el('bdLabelBase').textContent = isVat ? t.bdBase : t.bdBaseNonVat;
-  el('bdValBase').textContent = formatPhp(res.vatableSalesCents);
-  el('bdLabelVat').textContent = isVat ? t.bdVat : t.bdVatZero;
-  el('bdValVat').textContent = formatPhp(res.vatCents);
-  el('bdValGross').textContent = grossStr;
-  el('bdLabelEwt').textContent = t.bdEwt
-    .replaceAll('{pct}', String(res.ewtRatePct))
-    .replaceAll('{atc}', res.ewtAtc);
-  el('bdValEwt').textContent = res.ewtCents > 0 ? `−${ewtStr}` : formatPhp(0);
-
-  // BIR Service Invoice & 2307 Preview Sheet
-  const qInfo = getBir2307QuarterInfo(state.invoiceDate);
-  el('docTitle').textContent = isVat ? t.docTitle : t.docTitleNonVat;
-  el('docInvNo').textContent = state.invoiceNo.trim() || t.docInvNoFallback;
-  el('docInvDate').textContent = qInfo.invoiceDate;
-  el('docSellerName').textContent = state.sellerName.trim() || t.docIssuerFallback;
-  el('docSellerTin').textContent = state.sellerTin.trim() ? `TIN: ${state.sellerTin.trim()}` : 'TIN: —';
-  el('docBuyerName').textContent = state.buyerName.trim() || t.docBuyerFallback;
-  el('docBuyerTin').textContent = state.buyerTin.trim() ? `TIN: ${state.buyerTin.trim()}` : 'TIN: —';
-  el('docDescCell').textContent = state.itemDesc.trim() || t.docDescFallback;
-  el('docCellBase').textContent = formatPhp(res.vatableSalesCents);
-  el('docRowBaseLabel').textContent = isVat ? t.docRowBase : t.docRowBaseNonVat;
-  el('docRowBaseVal').textContent = formatPhp(res.vatableSalesCents);
-  el('docRowVatLabel').textContent = isVat ? t.docRowVat : t.docRowVatZero;
-  el('docRowVatVal').textContent = formatPhp(res.vatCents);
-  el('docRowGrossVal').textContent = grossStr;
-  el('docRowEwtLabel').textContent = t.docRowEwt.replaceAll('{pct}', String(res.ewtRatePct));
-  el('docRowEwtVal').textContent = res.ewtCents > 0 ? `−${ewtStr}` : formatPhp(0);
-  el('docRowNetVal').textContent = netStr;
-  el('docQuarterNote').textContent = t.docQuarterNote
-    .replaceAll('{quarter}', qInfo.quarterLabel)
-    .replaceAll('{deadline}', qInfo.quarterDeadline);
-}
-
-// Event wiring
-el('tabCalc').onclick = () => setMobileTab('calc');
-el('tabInvoice').onclick = () => setMobileTab('invoice');
-
-el('amountInput').oninput = e => {
-  state.amountCents = pesosToCents(e.target.value, 0);
-  saveState();
-  render();
-};
-
-el('amountInput').onblur = () => {
-  el('amountInput').value = formatPhpNumber(state.amountCents);
-};
-
-for (const chip of document.querySelectorAll('[data-preset]')) {
-  chip.onclick = () => {
-    state.amountCents = Math.round(Number(chip.dataset.preset) * 100);
-    saveState();
-    render();
-  };
-}
-
-for (const btn of document.querySelectorAll('[data-dir]')) {
-  btn.onclick = () => {
-    state.direction = btn.dataset.dir;
-    saveState();
-    render();
-  };
-}
-
-for (const btn of document.querySelectorAll('[data-regime]')) {
-  btn.onclick = () => {
-    state.regime = btn.dataset.regime;
-    saveState();
-    render();
-  };
-}
-
-for (const btn of document.querySelectorAll('[data-ewt]')) {
-  btn.onclick = () => {
-    state.ewtPreset = btn.dataset.ewt;
-    saveState();
-    render();
-  };
-}
-
-for (const id of ['sellerName', 'sellerTin', 'buyerName', 'buyerTin', 'invoiceNo', 'itemDesc', 'invoiceDate']) {
-  const input = el(id);
-  if (input) {
-    input.oninput = e => {
-      state[id] = e.target.value;
-      saveState();
-      render();
-    };
-  }
-}
-
-el('copySummaryBtn').onclick = async () => {
-  const t = messages[currentLang()];
-  const summary = buildPlainSummary(calculatePhTax(state), t);
-  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-    try {
-      await navigator.clipboard.writeText(summary);
-      showToast(t.copied);
-      return;
-    } catch {}
-  }
-  try {
-    const area = document.createElement('textarea');
-    area.value = summary;
-    area.setAttribute('readonly', '');
-    area.style.position = 'fixed';
-    area.style.opacity = '0';
-    document.body.append(area);
-    area.select();
-    const ok = document.execCommand('copy');
-    area.remove();
-    showToast(ok ? t.copied : t.copyFailed);
-  } catch {
-    showToast(t.copyFailed);
-  }
-};
-
-el('loadSampleBtn').onclick = () => {
-  const t = messages[currentLang()];
-  undoSnapshot = { ...state };
-  state = normalizeState(SAMPLE_STATE);
-  el('detailsBox').open = true;
-  saveState();
-  render();
-  showToast(t.sampleLoaded, { canUndo: true });
-};
-
-el('resetBtn').onclick = () => {
-  const t = messages[currentLang()];
-  undoSnapshot = { ...state };
-  state = normalizeState(DEFAULT_STATE);
-  saveState();
-  render();
-  showToast(t.resetDone, { canUndo: true });
-};
-
-undoBtn.onclick = () => {
-  if (!undoSnapshot) return;
-  state = normalizeState(undoSnapshot);
-  undoSnapshot = null;
-  saveState();
-  render();
-  if (typeof toast.hidePopover === 'function') {
-    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
-  }
-  toast.classList.remove('show');
-};
-
-el('printBtn').onclick = () => {
-  if (typeof window.print === 'function') window.print();
-};
-
-el('help').onclick = () => dialog.showModal();
-
-const shareBtn = el('share');
-if (shareBtn) {
-  shareBtn.onclick = async () => {
-    const t = messages[currentLang()];
-    const url = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : '';
-    const title = document.title;
-    const summary = url ? `${title} — ${url}` : title;
-    if (typeof navigator.share === 'function') {
-      try {
-        await navigator.share(url ? { title, text: title, url } : { title, text: title });
-        return;
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
+  const stateSchema = {
+    isValidV2: raw => {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+      for (const k of FIELD_IDS) {
+        if (!Object.prototype.hasOwnProperty.call(raw, k)) return false;
+        if (typeof raw[k] !== 'string') return false;
       }
-    }
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      try {
-        await navigator.clipboard.writeText(summary);
-        showToast(t.shareCopied);
-        return;
-      } catch {}
-    }
-    try {
-      const area = document.createElement('textarea');
-      area.value = summary;
-      area.setAttribute('readonly', '');
-      area.style.position = 'fixed';
-      area.style.opacity = '0';
-      document.body.append(area);
-      area.select();
-      const ok = document.execCommand('copy');
-      area.remove();
-      showToast(ok ? t.shareCopied : t.shareFailed);
-    } catch {
-      showToast(t.shareFailed);
-    }
+      return calc.compute(raw).ok === true;
+    },
+    runtimeToV2: rt => Object.fromEntries(FIELD_IDS.map(k => [k, String(rt[k] ?? '')])),
+    v2ToRuntime: v2 => Object.fromEntries(FIELD_IDS.map(k => [k, String(v2[k] ?? '')]))
   };
-}
 
-applyLabels();
-render();
+  const storage = shell.createStorageAdapter(STORAGE_KEYS, stateSchema);
+  let currentLang = 'en';
+  let runtime = createDefaultState();
+  let drafts = {};
+  let undoSnapshot = null;
+  let undoTimer = null;
+  let lastResult = null;
+
+  function getDict() {
+    const m = typeof messages !== 'undefined' ? messages : {};
+    return m[currentLang] || m.en || {};
+  }
+
+  function formatPhpCentavos(centavos) {
+    const n = Number(centavos);
+    if (!Number.isFinite(n)) return '—';
+    const neg = n < 0;
+    const abs = Math.round(Math.abs(n));
+    const whole = Math.floor(abs / 100);
+    const rem = String(abs % 100).padStart(2, '0');
+    const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (neg ? '−₱' : '₱') + grouped + '.' + rem;
+  }
+
+  function formatBps(bps) {
+    const n = Number(bps);
+    if (!Number.isFinite(n)) return '—';
+    return (n / 100).toFixed(2) + '%';
+  }
+
+  function setLang(lang, persist = true) {
+    currentLang = (lang === 'tl' || lang === 'zh-TW') ? lang : 'en';
+    document.documentElement.lang = currentLang;
+    document.documentElement.dir = 'ltr';
+    const sel = document.getElementById('langSelect');
+    if (sel) sel.value = currentLang;
+    if (persist) storage.safeSet(STORAGE_KEYS.lang, currentLang);
+    const d = getDict();
+    if (d.title) document.title = d.title;
+    document.querySelectorAll('[data-text]').forEach(el => {
+      const k = el.dataset.text;
+      if (k && d[k]) el.textContent = d[k];
+    });
+    document.querySelectorAll('[data-title]').forEach(el => {
+      const k = el.dataset.title;
+      if (k && d[k]) el.title = d[k];
+    });
+    render();
+  }
+
+  function armUndo(prevRuntime, prevDrafts) {
+    undoSnapshot = { runtime: { ...prevRuntime }, drafts: { ...prevDrafts } };
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => { undoSnapshot = null; renderAlerts(); }, 8000);
+  }
+
+  function syncInputsToDom() {
+    const st = storage.getState();
+    FIELD_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const val = Object.prototype.hasOwnProperty.call(drafts, id) ? drafts[id] : runtime[id];
+      if (el.value !== String(val)) el.value = String(val);
+      el.setAttribute('aria-invalid', Object.prototype.hasOwnProperty.call(drafts, id) ? 'true' : 'false');
+    });
+
+    const toggle = document.getElementById('saveToggle');
+    if (toggle) toggle.checked = st.storageOptIn;
+    const hasSavedControls = st.storageOptIn || st.storageCorruptError || st.conflictPending || st.clearFailedError;
+    const clearBtn = document.getElementById('clearSavedBtn');
+    const confirmBtn = document.getElementById('confirmClearBtn');
+    const cancelBtn = document.getElementById('cancelClearBtn');
+    if (clearBtn) clearBtn.hidden = !hasSavedControls || st.pendingClearConfirm;
+    if (confirmBtn) confirmBtn.hidden = !hasSavedControls || !st.pendingClearConfirm;
+    if (cancelBtn) cancelBtn.hidden = !hasSavedControls || !st.pendingClearConfirm;
+  }
+
+  function renderAlerts() {
+    const host = document.getElementById('alertHost');
+    if (!host) return;
+    host.textContent = '';
+    const d = getDict();
+    const st = storage.getState();
+
+    if (undoSnapshot) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-warn';
+      const p = document.createElement('span');
+      p.textContent = d.undoNotice;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-sm';
+      btn.textContent = d.undoBtn;
+      btn.onclick = () => {
+        if (!undoSnapshot) return;
+        runtime = { ...undoSnapshot.runtime };
+        drafts = { ...undoSnapshot.drafts };
+        undoSnapshot = null;
+        clearTimeout(undoTimer);
+        if (storage.getState().storageOptIn && Object.keys(drafts).length === 0) {
+          storage.writeStateV2(runtime, false);
+        }
+        render();
+      };
+      box.append(p, btn);
+      host.appendChild(box);
+    }
+
+    if (st.clearFailedError) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-danger';
+      const p = document.createElement('span');
+      p.textContent = d.clearFailedNotice;
+      const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.className = 'btn-sm btn-danger';
+      retryBtn.textContent = d.retryClear;
+      retryBtn.onclick = () => { storage.clearAllAppStorage(); render(); };
+      box.append(p, retryBtn);
+      host.appendChild(box);
+    }
+
+    if (st.storageCorruptError) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-danger';
+      const p = document.createElement('span');
+      p.textContent = d.corruptNotice;
+      if (!st.pendingRecoverConfirm) {
+        const startBtn = document.createElement('button');
+        startBtn.type = 'button';
+        startBtn.className = 'btn-sm';
+        startBtn.textContent = d.recoverDefaults;
+        startBtn.onclick = () => { storage.setPendingRecoverConfirm(true); renderAlerts(); };
+        box.append(p, startBtn);
+      } else {
+        const clearOnlyBtn = document.createElement('button');
+        clearOnlyBtn.type = 'button';
+        clearOnlyBtn.className = 'btn-sm btn-danger';
+        clearOnlyBtn.textContent = d.clearCorruptOnly;
+        clearOnlyBtn.onclick = () => { storage.clearAllAppStorage(); render(); };
+        const clearResetBtn = document.createElement('button');
+        clearResetBtn.type = 'button';
+        clearResetBtn.className = 'btn-sm btn-danger';
+        clearResetBtn.textContent = d.resetInputsToo;
+        clearResetBtn.onclick = () => {
+          armUndo(runtime, drafts);
+          if (storage.clearAllAppStorage()) {
+            runtime = createDefaultState();
+            drafts = {};
+          }
+          render();
+        };
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn-sm';
+        cancelBtn.textContent = d.cancelBtn;
+        cancelBtn.onclick = () => { storage.setPendingRecoverConfirm(false); renderAlerts(); };
+        box.append(p, clearOnlyBtn, clearResetBtn, cancelBtn);
+      }
+      host.appendChild(box);
+    }
+
+    if (st.conflictPending) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-warn';
+      const p = document.createElement('span');
+      p.textContent = d.conflictNotice;
+      const reloadBtn = document.createElement('button');
+      reloadBtn.type = 'button';
+      reloadBtn.className = 'btn-sm';
+      reloadBtn.textContent = d.reloadLatest;
+      reloadBtn.onclick = () => {
+        const loaded = storage.reloadLatestFromStorage();
+        if (loaded.ok) { runtime = loaded.runtime; drafts = {}; }
+        render();
+      };
+      const overwriteBtn = document.createElement('button');
+      overwriteBtn.type = 'button';
+      overwriteBtn.className = 'btn-sm';
+      overwriteBtn.textContent = d.overwriteSaved;
+      overwriteBtn.onclick = () => {
+        storage.clearConflict();
+        storage.writeStateV2(runtime, true, true);
+        render();
+      };
+      box.append(p, reloadBtn, overwriteBtn);
+      host.appendChild(box);
+    }
+  }
+
+  function render() {
+    const mBox = document.getElementById('manualCopyBox');
+    const mArea = document.getElementById('manualCopyArea');
+    if (mBox) mBox.hidden = true;
+    if (mArea) mArea.value = '';
+
+    syncInputsToDom();
+    renderAlerts();
+
+    const d = getDict();
+    const res = calc.evaluateRuntimeWithDrafts(runtime, drafts);
+    lastResult = res;
+
+    const statusEl = document.getElementById('statusBanner');
+    const actionBtns = ['copyBtn', 'csvBtn', 'printBtn'].map(id => document.getElementById(id));
+    const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    const OUTPUT_IDS = [
+      'msNetCashVal', 'msEwtVal', 'msVatVal',
+      'kpiNetCashVal', 'kpiGrossVal', 'kpiVatVal', 'kpiEwtVal',
+      'rowNetSalesVal', 'rowVatVal', 'rowGrossVal', 'rowEwtVal',
+      'rowNetCashVal', 'rowAtcVal', 'rowEffEwtPctVal'
+    ];
+
+    if (!res.ok) {
+      if (res.errorField) {
+        const badEl = document.getElementById(res.errorField);
+        if (badEl) badEl.setAttribute('aria-invalid', 'true');
+      }
+      if (statusEl) {
+        statusEl.className = 'status-banner status-danger';
+        statusEl.textContent = d.errInvalidInput + (res.errorField ? ' (' + res.errorField + ')' : '');
+      }
+      OUTPUT_IDS.forEach(id => setText(id, '—'));
+      actionBtns.forEach(b => { if (b) b.disabled = true; });
+      return;
+    }
+    actionBtns.forEach(b => { if (b) b.disabled = false; });
+
+    const atc = ATC_BY_TIER[runtime.ewtTier] || 'N/A';
+    const ewtDisplay = Number(res.ewtAmountPhp) > 0 ? `−${formatPhpCentavos(res.ewtAmountPhp)}` : formatPhpCentavos(0);
+
+    setText('msNetCashVal', formatPhpCentavos(res.netCashPayablePhp));
+    setText('msEwtVal', formatPhpCentavos(res.ewtAmountPhp));
+    setText('msVatVal', formatPhpCentavos(res.vatAmountPhp));
+
+    setText('kpiNetCashVal', formatPhpCentavos(res.netCashPayablePhp));
+    setText('kpiGrossVal', formatPhpCentavos(res.grossInvoicePhp));
+    setText('kpiVatVal', formatPhpCentavos(res.vatAmountPhp));
+    setText('kpiEwtVal', ewtDisplay);
+
+    setText('rowNetSalesVal', formatPhpCentavos(res.netSalesPhp));
+    setText('rowVatVal', `${formatPhpCentavos(res.vatAmountPhp)} (${res.vatRatePct}%)`);
+    setText('rowGrossVal', formatPhpCentavos(res.grossInvoicePhp));
+    setText('rowEwtVal', `${ewtDisplay} (${res.ewtRatePct}%)`);
+    setText('rowNetCashVal', formatPhpCentavos(res.netCashPayablePhp));
+    setText('rowAtcVal', `${res.ewtRatePct}% · ${atc}`);
+    setText('rowEffEwtPctVal', formatBps(res.effectiveEwtOnGrossBps));
+
+    let bannerMsg = !res.isVatRegistered
+      ? d.stNonVatOk
+      : (res.isVatInclusive ? d.stVatInclOk : d.stVatExclOk);
+    if (res.isCorpProf15) bannerMsg += d.stCorp15Note;
+    if (statusEl) {
+      statusEl.className = 'status-banner status-ok';
+      statusEl.textContent = bannerMsg;
+    }
+  }
+
+  function showToast(text) {
+    const el = document.getElementById('toastStatus');
+    if (!el) return;
+    el.textContent = text;
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => { el.textContent = ''; }, 3000);
+  }
+
+  function onFieldInput(id, raw) {
+    const trimmed = String(raw).trim();
+    const candidate = { ...runtime, ...drafts, [id]: trimmed };
+    const check = calc.compute(candidate);
+    if (check.ok) {
+      drafts = {};
+      runtime = candidate;
+      storage.setDirty(true);
+      if (storage.getState().storageOptIn) {
+        storage.writeStateV2(runtime, false);
+      }
+    } else {
+      drafts = { ...drafts, [id]: raw };
+    }
+    render();
+  }
+
+  function buildSummaryText() {
+    if (!lastResult || !lastResult.ok) return '';
+    const r = lastResult;
+    const d = getDict();
+    const atc = ATC_BY_TIER[runtime.ewtTier] || 'N/A';
+    return [
+      d.title,
+      `${d.rowNetSales}: ${formatPhpCentavos(r.netSalesPhp)} | ${d.kpiVat} (${r.vatRatePct}%): ${formatPhpCentavos(r.vatAmountPhp)} | ${d.kpiGross}: ${formatPhpCentavos(r.grossInvoicePhp)}`,
+      `${d.kpiEwt} (${r.ewtRatePct}% · ${atc}): −${formatPhpCentavos(r.ewtAmountPhp)} | ${d.kpiNetCash}: ${formatPhpCentavos(r.netCashPayablePhp)}`
+    ].join('\n');
+  }
+
+  function exportCsv() {
+    if (!lastResult || !lastResult.ok) return;
+    const r = lastResult;
+    const d = getDict();
+    const atc = ATC_BY_TIER[runtime.ewtTier] || 'N/A';
+    const colItem = currentLang === 'zh-TW' ? '項目' : (currentLang === 'tl' ? 'Aytem' : 'Metric');
+    const colVal = currentLang === 'zh-TW' ? '數值' : (currentLang === 'tl' ? 'Halaga' : 'Value');
+    const rows = [
+      [colItem, colVal],
+      ['Rule Set', calc.LAW_META.ruleSetId],
+      [d.lblAmount, runtime.amountPhp],
+      [d.lblVatStatus, runtime.vatStatus === 'vat12' ? d.vatReg12 : d.vatNonVat],
+      [d.lblPriceBasis, runtime.priceBasis === 'incl' ? d.basisIncl : d.basisExcl],
+      [d.rowAtc, `${r.ewtRatePct}% (${atc})`],
+      [d.rowNetSales, formatPhpCentavos(r.netSalesPhp)],
+      [d.rowVat, formatPhpCentavos(r.vatAmountPhp)],
+      [d.rowGross, formatPhpCentavos(r.grossInvoicePhp)],
+      [d.rowEwt, formatPhpCentavos(r.ewtAmountPhp)],
+      [d.rowNetCash, formatPhpCentavos(r.netCashPayablePhp)],
+      [d.rowEffEwtPct, formatBps(r.effectiveEwtOnGrossBps)]
+    ];
+    shell.exportCsvFile('ph-vat-ewt-2026.csv', rows);
+    showToast(d.csvDone);
+  }
+
+  function boot() {
+    const relEl = document.getElementById('activeVersion');
+    if (relEl && typeof RELEASE === 'string') relEl.textContent = RELEASE;
+
+    const savedLang = storage.safeGet(STORAGE_KEYS.lang);
+    const initialLang = (savedLang.ok && (savedLang.value === 'en' || savedLang.value === 'tl' || savedLang.value === 'zh-TW'))
+      ? savedLang.value
+      : 'en';
+
+    const booted = storage.bootFromStorage();
+    if (booted.restored && booted.runtime) runtime = booted.runtime;
+
+    FIELD_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('input', e => onFieldInput(id, e.target.value));
+        el.addEventListener('change', e => onFieldInput(id, e.target.value));
+      }
+    });
+
+    document.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.preset;
+        if (!PRESETS[key]) return;
+        armUndo(runtime, drafts);
+        runtime = { ...createDefaultState(), ...PRESETS[key] };
+        drafts = {};
+        if (storage.getState().storageOptIn) storage.writeStateV2(runtime, false);
+        render();
+      });
+    });
+
+    document.getElementById('resetBtn')?.addEventListener('click', () => {
+      armUndo(runtime, drafts);
+      runtime = createDefaultState();
+      drafts = {};
+      if (storage.getState().storageOptIn) storage.writeStateV2(runtime, false);
+      render();
+    });
+
+    document.getElementById('langSelect')?.addEventListener('change', e => setLang(e.target.value, true));
+
+    document.getElementById('saveToggle')?.addEventListener('change', e => {
+      if (e.target.checked) {
+        if (storage.getState().storageCorruptError) { e.target.checked = false; render(); return; }
+        storage.setPendingClearConfirm(false);
+        storage.writeStateV2(runtime, true);
+      } else {
+        e.target.checked = true;
+        storage.setPendingClearConfirm(true);
+      }
+      render();
+    });
+
+    document.getElementById('clearSavedBtn')?.addEventListener('click', () => {
+      storage.setPendingClearConfirm(true);
+      render();
+    });
+    document.getElementById('confirmClearBtn')?.addEventListener('click', () => {
+      storage.clearAllAppStorage();
+      render();
+    });
+    document.getElementById('cancelClearBtn')?.addEventListener('click', () => {
+      storage.setPendingClearConfirm(false);
+      render();
+    });
+
+    const mBox = document.getElementById('manualCopyBox');
+    const mArea = document.getElementById('manualCopyArea');
+    document.getElementById('closeManualCopyBtn')?.addEventListener('click', () => {
+      if (mBox) mBox.hidden = true;
+      if (mArea) mArea.value = '';
+    });
+
+    document.getElementById('copyBtn')?.addEventListener('click', async () => {
+      const text = buildSummaryText();
+      if (!text) return;
+      const ok = await shell.copyTextWithFallback(text, mBox, mArea);
+      showToast(ok ? getDict().copied : getDict().copyFailed);
+    });
+
+    document.getElementById('csvBtn')?.addEventListener('click', exportCsv);
+
+    document.getElementById('shareBtn')?.addEventListener('click', async () => {
+      const url = shell.getCleanShareUrl('ph-vat-ewt', location);
+      const ok = await shell.copyTextWithFallback(url, mBox, mArea);
+      showToast(ok ? getDict().shared : getDict().copyFailed);
+    });
+
+    document.getElementById('printBtn')?.addEventListener('click', () => window.print());
+
+    const dialog = document.getElementById('aboutDialog');
+    document.getElementById('aboutBtn')?.addEventListener('click', () => dialog?.showModal?.());
+    document.getElementById('closeAboutBtn')?.addEventListener('click', () => dialog?.close?.());
+
+    window.addEventListener('storage', e => {
+      if (storage.handleCrossTabStorageEvent(e)) render();
+    });
+
+    globalThis.webAppCanReload = () => {
+      const st = storage.getState();
+      return !st.dirtyUnsaved && !st.conflictPending && Object.keys(drafts).length === 0;
+    };
+    setLang(initialLang, false);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();

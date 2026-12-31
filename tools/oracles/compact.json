@@ -1,0 +1,128 @@
+{
+  "appId": "ph-vat-ewt",
+  "defaultEvaluationDate": "2026-06-01",
+  "defaults": {
+    "amountPhp": "100000.00",
+    "vatStatus": "vat12",
+    "priceBasis": "excl",
+    "ewtTier": "prof5"
+  },
+  "r230Probes": {
+    "amount": {
+      "digits": 2,
+      "decimal": ".",
+      "group": ",",
+      "allowGrouping": false,
+      "allowSpaceGrouping": false,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "grouped": [
+        "100,000.00",
+        null
+      ],
+      "min": "0",
+      "max": "100000000000",
+      "extra": [
+        ["0", 0],
+        ["0.00", 0],
+        ["100000", 10000000],
+        ["100000.00", 10000000],
+        ["123456.78", 12345678],
+        ["-1.00", null],
+        ["100000.123", null]
+      ],
+      "basis": "PH-VAT-EWT-AMOUNT: Strict non-negative PHP invoice amount parser (0.00..1000000000.00, 2 decimal places / centavos, ungrouped, unsigned)"
+    },
+    "fields": {
+      "amountField": {
+        "field": "amountPhp",
+        "outputId": "netCashPayablePhp",
+        "evaluationDate": "2026-06-01",
+        "valid": ["100000.00", 10700000],
+        "cases": [["", null], ["-0.01", null], ["1000000000.01", null], ["100,000.00", null], ["100000.123", null]],
+        "basis": "Invoice amount in PHP (0.00..1000000000.00, ungrouped, <=2dp)"
+      },
+      "vatStatusField": {
+        "field": "vatStatus",
+        "outputId": "vatAmountPhp",
+        "evaluationDate": "2026-06-01",
+        "valid": ["nonvat", 0],
+        "cases": [["", null], ["vat10", null], ["exempt", null]],
+        "basis": "Taxpayer VAT status enum (vat12 / nonvat)"
+      },
+      "priceBasisField": {
+        "field": "priceBasis",
+        "outputId": "netSalesPhp",
+        "evaluationDate": "2026-06-01",
+        "valid": ["incl", 8928571],
+        "cases": [["", null], ["gross", null], ["net", null]],
+        "basis": "Input price basis enum (excl / incl)"
+      },
+      "ewtTierField": {
+        "field": "ewtTier",
+        "outputId": "ewtAmountPhp",
+        "evaluationDate": "2026-06-01",
+        "valid": ["prof15", 1500000],
+        "cases": [["", null], ["prof20", null], ["custom", null]],
+        "basis": "Statutory BIR EWT tier enum (none0 / goods1 / svc2 / rent5 / prof5 / prof10 / prof15)"
+      }
+    },
+    "boundaries": {
+      "zeroAmountBoundary": {
+        "field": "amountPhp",
+        "outputId": "netCashPayablePhp",
+        "evaluationDate": "2026-06-01",
+        "before": ["0.00", 0],
+        "at": ["0.01", 1],
+        "after": ["1.00", 107],
+        "basis": "Zero-amount guard (0.00 yields 0 net cash & 0 bps without divide-by-zero) vs smallest centavo 0.01 and 1.00 PHP"
+      },
+      "vatHalfUpRounding": {
+        "field": "amountPhp",
+        "outputId": "vatAmountPhp",
+        "evaluationDate": "2026-06-01",
+        "before": ["0.04", 0],
+        "at": ["0.05", 1],
+        "after": ["0.09", 1],
+        "basis": "12% VAT HALF_UP rounding on centavos: 4*12/100=0.48->0, 5*12/100=0.60->1, 9*12/100=1.08->1"
+      }
+    }
+  },
+  "cases": [
+    ["O01", "LAW-SPEC Case 1: Excl PHP 100,000, 12% VAT, 5% Ind. Prof. EWT (WI010)", {}, {"netSalesPhp": 10000000, "vatAmountPhp": 1200000, "grossInvoicePhp": 11200000, "ewtAmountPhp": 500000, "netCashPayablePhp": 10700000, "vatRatePct": 12, "ewtRatePct": 5, "effectiveEwtOnGrossBps": 446, "isVatRegistered": true, "isVatInclusive": false, "isCorpProf15": false}, "Net 100,000 + 12% VAT 12,000 = Gross 112,000; 5% EWT on net = 5,000; Net Cash = 107,000"],
+    ["O02", "LAW-SPEC Case 2: Incl PHP 112,000, 12% VAT, 2% Contractor EWT (WC157)", {"amountPhp": "112000.00", "priceBasis": "incl", "ewtTier": "svc2"}, {"netSalesPhp": 10000000, "vatAmountPhp": 1200000, "grossInvoicePhp": 11200000, "ewtAmountPhp": 200000, "netCashPayablePhp": 11000000, "vatRatePct": 12, "ewtRatePct": 2, "effectiveEwtOnGrossBps": 179, "isVatRegistered": true, "isVatInclusive": true, "isCorpProf15": false}, "112,000 / 1.12 = Net 100,000, VAT 12,000; 2% EWT on net = 2,000; Net Cash = 110,000"],
+    ["O03", "LAW-SPEC Case 3: Excl PHP 100,000, 12% VAT, 10% Prof. EWT (WC010/WI011)", {"ewtTier": "prof10"}, {"netSalesPhp": 10000000, "vatAmountPhp": 1200000, "grossInvoicePhp": 11200000, "ewtAmountPhp": 1000000, "netCashPayablePhp": 10200000, "ewtRatePct": 10, "effectiveEwtOnGrossBps": 893, "isCorpProf15": false}, "Net 100,000 + VAT 12,000 = Gross 112,000; 10% EWT = 10,000; Net Cash = 102,000"],
+    ["O04", "LAW-SPEC Case 4: Excl PHP 100,000, 12% VAT, 15% Corp. Prof. EWT (WC011)", {"ewtTier": "prof15"}, {"netSalesPhp": 10000000, "vatAmountPhp": 1200000, "grossInvoicePhp": 11200000, "ewtAmountPhp": 1500000, "netCashPayablePhp": 9700000, "ewtRatePct": 15, "effectiveEwtOnGrossBps": 1339, "isCorpProf15": true}, "Net 100,000 + VAT 12,000 = Gross 112,000; 15% WC011 EWT = 15,000; Net Cash = 97,000"],
+    ["O05", "LAW-SPEC Case 5: Non-VAT Excl PHP 50,000, 5% EWT", {"amountPhp": "50000.00", "vatStatus": "nonvat", "ewtTier": "prof5"}, {"netSalesPhp": 5000000, "vatAmountPhp": 0, "grossInvoicePhp": 5000000, "ewtAmountPhp": 250000, "netCashPayablePhp": 4750000, "vatRatePct": 0, "ewtRatePct": 5, "effectiveEwtOnGrossBps": 500, "isVatRegistered": false}, "Non-VAT: VAT=0, Gross=50,000; 5% EWT=2,500; Net Cash=47,500"],
+    ["O06", "Incl PHP 112,000, 12% VAT, 15% Corp. Prof. EWT (WC011)", {"amountPhp": "112000.00", "priceBasis": "incl", "ewtTier": "prof15"}, {"netSalesPhp": 10000000, "vatAmountPhp": 1200000, "grossInvoicePhp": 11200000, "ewtAmountPhp": 1500000, "netCashPayablePhp": 9700000, "ewtRatePct": 15, "isVatInclusive": true, "isCorpProf15": true}, "112,000 / 1.12 = 100,000 net; 15% WC011 EWT = 15,000 (not 16,800 on gross); Net Cash = 97,000"],
+    ["O07", "Excl PHP 100,000, 12% VAT, 1% Goods Supplier EWT (WC158)", {"ewtTier": "goods1"}, {"netSalesPhp": 10000000, "vatAmountPhp": 1200000, "grossInvoicePhp": 11200000, "ewtAmountPhp": 100000, "netCashPayablePhp": 11100000, "ewtRatePct": 1, "effectiveEwtOnGrossBps": 89}, "1% EWT on 100,000 net = 1,000; Net Cash = 111,000"],
+    ["O08", "Excl PHP 100,000, 12% VAT, 2% Services EWT (WC157)", {"ewtTier": "svc2"}, {"netSalesPhp": 10000000, "vatAmountPhp": 1200000, "grossInvoicePhp": 11200000, "ewtAmountPhp": 200000, "netCashPayablePhp": 11000000, "ewtRatePct": 2}, "2% EWT on 100,000 net = 2,000; Net Cash = 110,000"],
+    ["O09", "Excl PHP 100,000, 12% VAT, 5% Rentals EWT (WC100)", {"ewtTier": "rent5"}, {"netSalesPhp": 10000000, "vatAmountPhp": 1200000, "grossInvoicePhp": 11200000, "ewtAmountPhp": 500000, "netCashPayablePhp": 10700000, "ewtRatePct": 5}, "5% Rentals EWT on 100,000 net = 5,000; Net Cash = 107,000"],
+    ["O10", "Excl PHP 100,000, 12% VAT, 0% No EWT (B2C)", {"ewtTier": "none0"}, {"netSalesPhp": 10000000, "vatAmountPhp": 1200000, "grossInvoicePhp": 11200000, "ewtAmountPhp": 0, "netCashPayablePhp": 11200000, "ewtRatePct": 0, "effectiveEwtOnGrossBps": 0}, "0% EWT: Net Cash equals Gross Invoice 112,000"],
+    ["O11", "Incl PHP 100,000, 12% VAT, 5% Ind. Prof. EWT (centavo conservation)", {"priceBasis": "incl", "ewtTier": "prof5"}, {"netSalesPhp": 8928571, "vatAmountPhp": 1071429, "grossInvoicePhp": 10000000, "ewtAmountPhp": 446429, "netCashPayablePhp": 9553571}, "100,000/1.12=89,285.71; VAT=10,714.29; 5% EWT=4,464.29; Net Cash=95,535.71"],
+    ["O12", "Incl PHP 100,000, 12% VAT, 15% Corp. Prof. EWT (WC011)", {"priceBasis": "incl", "ewtTier": "prof15"}, {"netSalesPhp": 8928571, "vatAmountPhp": 1071429, "grossInvoicePhp": 10000000, "ewtAmountPhp": 1339286, "netCashPayablePhp": 8660714, "isCorpProf15": true}, "8928571*15/100=1339285.65->1339286; Net Cash=86,607.14"],
+    ["O13", "Incl PHP 100,000, 12% VAT, 10% Prof. EWT", {"priceBasis": "incl", "ewtTier": "prof10"}, {"netSalesPhp": 8928571, "vatAmountPhp": 1071429, "grossInvoicePhp": 10000000, "ewtAmountPhp": 892857, "netCashPayablePhp": 9107143}, "8928571*10/100=892857.1->892857; Net Cash=91,071.43"],
+    ["O14", "Incl PHP 100,000, 12% VAT, 2% Services EWT", {"priceBasis": "incl", "ewtTier": "svc2"}, {"netSalesPhp": 8928571, "vatAmountPhp": 1071429, "grossInvoicePhp": 10000000, "ewtAmountPhp": 178571, "netCashPayablePhp": 9821429}, "8928571*2/100=178571.42->178571; Net Cash=98,214.29"],
+    ["O15", "Incl PHP 100,000, 12% VAT, 1% Goods EWT", {"priceBasis": "incl", "ewtTier": "goods1"}, {"netSalesPhp": 8928571, "vatAmountPhp": 1071429, "grossInvoicePhp": 10000000, "ewtAmountPhp": 89286, "netCashPayablePhp": 9910714}, "8928571*1/100=89285.71->89286; Net Cash=99,107.14"],
+    ["O16", "Incl PHP 100,000, 12% VAT, 5% Rentals EWT", {"priceBasis": "incl", "ewtTier": "rent5"}, {"netSalesPhp": 8928571, "vatAmountPhp": 1071429, "grossInvoicePhp": 10000000, "ewtAmountPhp": 446429, "netCashPayablePhp": 9553571}, "Rentals 5% matches prof5 numerically on 100k inclusive"],
+    ["O17", "Incl PHP 100,000, 12% VAT, 0% No EWT", {"priceBasis": "incl", "ewtTier": "none0"}, {"netSalesPhp": 8928571, "vatAmountPhp": 1071429, "grossInvoicePhp": 10000000, "ewtAmountPhp": 0, "netCashPayablePhp": 10000000}, "0% EWT inclusive: Net Cash equals 100,000.00"],
+    ["O18", "Non-VAT Excl PHP 50,000, 15% Corp. Prof. EWT (WC011)", {"amountPhp": "50000.00", "vatStatus": "nonvat", "ewtTier": "prof15"}, {"netSalesPhp": 5000000, "vatAmountPhp": 0, "grossInvoicePhp": 5000000, "ewtAmountPhp": 750000, "netCashPayablePhp": 4250000, "vatRatePct": 0, "ewtRatePct": 15, "effectiveEwtOnGrossBps": 1500, "isCorpProf15": true}, "Non-VAT 50k * 15% = 7,500 EWT; Net Cash = 42,500"],
+    ["O19", "Non-VAT Incl PHP 50,000, 2% Services EWT (incl ignored for Non-VAT)", {"amountPhp": "50000.00", "vatStatus": "nonvat", "priceBasis": "incl", "ewtTier": "svc2"}, {"netSalesPhp": 5000000, "vatAmountPhp": 0, "grossInvoicePhp": 5000000, "ewtAmountPhp": 100000, "netCashPayablePhp": 4900000, "isVatRegistered": false, "isVatInclusive": true}, "Non-VAT does not divide by 1.12; VAT=0, EWT=1,000, Net Cash=49,000"],
+    ["O20", "Non-VAT Excl PHP 50,000, 1% Goods EWT", {"amountPhp": "50000.00", "vatStatus": "nonvat", "ewtTier": "goods1"}, {"netSalesPhp": 5000000, "vatAmountPhp": 0, "grossInvoicePhp": 5000000, "ewtAmountPhp": 50000, "netCashPayablePhp": 4950000}, "50k * 1% = 500; Net Cash = 49,500"],
+    ["O21", "Non-VAT Excl PHP 50,000, 10% Prof. EWT", {"amountPhp": "50000.00", "vatStatus": "nonvat", "ewtTier": "prof10"}, {"netSalesPhp": 5000000, "vatAmountPhp": 0, "grossInvoicePhp": 5000000, "ewtAmountPhp": 500000, "netCashPayablePhp": 4500000}, "50k * 10% = 5,000; Net Cash = 45,000"],
+    ["O22", "Non-VAT Excl PHP 50,000, 5% Rentals EWT", {"amountPhp": "50000.00", "vatStatus": "nonvat", "ewtTier": "rent5"}, {"netSalesPhp": 5000000, "vatAmountPhp": 0, "grossInvoicePhp": 5000000, "ewtAmountPhp": 250000, "netCashPayablePhp": 4750000}, "50k * 5% = 2,500; Net Cash = 47,500"],
+    ["O23", "Non-VAT Excl PHP 50,000, 0% No EWT", {"amountPhp": "50000.00", "vatStatus": "nonvat", "ewtTier": "none0"}, {"netSalesPhp": 5000000, "vatAmountPhp": 0, "grossInvoicePhp": 5000000, "ewtAmountPhp": 0, "netCashPayablePhp": 5000000, "effectiveEwtOnGrossBps": 0}, "Non-VAT 0% EWT: Net Cash = 50,000"],
+    ["O24", "Zero amount PHP 0.00 Excl, 12% VAT, 15% EWT", {"amountPhp": "0.00", "ewtTier": "prof15"}, {"netSalesPhp": 0, "vatAmountPhp": 0, "grossInvoicePhp": 0, "ewtAmountPhp": 0, "netCashPayablePhp": 0, "effectiveEwtOnGrossBps": 0}, "Zero invoice produces 0 across all monetary outputs and 0 bps"],
+    ["O25", "Zero amount PHP 0.00 Incl, 12% VAT, 2% EWT", {"amountPhp": "0.00", "priceBasis": "incl", "ewtTier": "svc2"}, {"netSalesPhp": 0, "vatAmountPhp": 0, "grossInvoicePhp": 0, "ewtAmountPhp": 0, "netCashPayablePhp": 0, "effectiveEwtOnGrossBps": 0}, "Zero inclusive invoice produces 0 across all outputs"],
+    ["O26", "Smallest centavo PHP 0.01 Excl, 12% VAT, 15% EWT", {"amountPhp": "0.01", "ewtTier": "prof15"}, {"netSalesPhp": 1, "vatAmountPhp": 0, "grossInvoicePhp": 1, "ewtAmountPhp": 0, "netCashPayablePhp": 1}, "1 centavo: 12% VAT=0.12->0, 15% EWT=0.15->0, Net Cash=1"],
+    ["O27", "Exact PHP 1.12 Inclusive, 12% VAT, 15% Corp. Prof. EWT", {"amountPhp": "1.12", "priceBasis": "incl", "ewtTier": "prof15"}, {"netSalesPhp": 100, "vatAmountPhp": 12, "grossInvoicePhp": 112, "ewtAmountPhp": 15, "netCashPayablePhp": 97}, "1.12/1.12=1.00 net, 0.12 VAT, 0.15 EWT, 0.97 Net Cash"],
+    ["O28", "HALF_UP rounding on 12% VAT (PHP 0.05 Excl, 0% EWT)", {"amountPhp": "0.05", "ewtTier": "none0"}, {"netSalesPhp": 5, "vatAmountPhp": 1, "grossInvoicePhp": 6, "ewtAmountPhp": 0, "netCashPayablePhp": 6}, "5*12/100=0.60 rounds HALF_UP to 1 centavo; Gross=0.06"],
+    ["O29", "HALF_UP exact 0.5 tie on 15% EWT (PHP 0.10 Non-VAT)", {"amountPhp": "0.10", "vatStatus": "nonvat", "ewtTier": "prof15"}, {"netSalesPhp": 10, "vatAmountPhp": 0, "grossInvoicePhp": 10, "ewtAmountPhp": 2, "netCashPayablePhp": 8}, "10*15/100=1.50 rounds HALF_UP to 2 centavos; Net Cash=0.08"],
+    ["O30", "Corporate EWT threshold PHP 720,000.00 Excl, 12% VAT, 10% WC010", {"amountPhp": "720000.00", "ewtTier": "prof10"}, {"netSalesPhp": 72000000, "vatAmountPhp": 8640000, "grossInvoicePhp": 80640000, "ewtAmountPhp": 7200000, "netCashPayablePhp": 73440000}, "Corp <=720k at 10% WC010: VAT=86,400, Gross=806,400, EWT=72,000, Net Cash=734,400"],
+    ["O31", "Above PHP 720,000 threshold (PHP 720,000.01 Excl, 12% VAT, 15% WC011)", {"amountPhp": "720000.01", "ewtTier": "prof15"}, {"netSalesPhp": 72000001, "vatAmountPhp": 8640000, "grossInvoicePhp": 80640001, "ewtAmountPhp": 10800000, "netCashPayablePhp": 69840001, "isCorpProf15": true}, "Corp >720k at 15% WC011: VAT=86,400.00, Gross=806,400.01, EWT=108,000.00, Net Cash=698,400.01"],
+    ["O32", "Individual VAT threshold PHP 3,000,000.00 Excl, 12% VAT, 5% WI010", {"amountPhp": "3000000.00", "ewtTier": "prof5"}, {"netSalesPhp": 300000000, "vatAmountPhp": 36000000, "grossInvoicePhp": 336000000, "ewtAmountPhp": 15000000, "netCashPayablePhp": 321000000}, "3M net + 360k VAT = 3.36M gross; 5% EWT = 150k; Net Cash = 3.21M"],
+    ["O33", "Enterprise corporate invoice PHP 10,000,000.00 Excl, 12% VAT, 15% WC011", {"amountPhp": "10000000.00", "ewtTier": "prof15"}, {"netSalesPhp": 1000000000, "vatAmountPhp": 120000000, "grossInvoicePhp": 1120000000, "ewtAmountPhp": 150000000, "netCashPayablePhp": 970000000, "isCorpProf15": true}, "10M net + 1.2M VAT = 11.2M gross; 15% EWT = 1.5M; Net Cash = 9.7M"],
+    ["O34", "High-precision inclusive PHP 123,456.78, 12% VAT, 15% WC011", {"amountPhp": "123456.78", "priceBasis": "incl", "ewtTier": "prof15"}, {"netSalesPhp": 11022927, "vatAmountPhp": 1322751, "grossInvoicePhp": 12345678, "ewtAmountPhp": 1653439, "netCashPayablePhp": 10692239, "isCorpProf15": true}, "12345678*100/112=11022926.7857->11022927; VAT=1322751; 15% EWT=1653439.05->1653439; Net Cash=106,922.39"]
+  ]
+}

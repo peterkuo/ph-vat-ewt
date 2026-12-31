@@ -1,0 +1,14 @@
+{
+  "shellVersion": "1.1.0-shell",
+  "slug": "ph-vat-ewt",
+  "defaultLang": "en",
+  "accent": "#1d4ed8",
+  "accentSoft": "#eff6ff",
+  "hashes": {
+    "calc-shell.js": "b0179bcbbbf1a5904df55312889423a5b1330aedc36fe9255d317654d29b877f",
+    "sw.js": "f56442dc7dfbedf85d880fd7f40ee904b777f1c49f3f657ee1377a584be3075a",
+    "site.js": "6d52f53260e6bd97b963754d8e9400c13181126c65bd4c88aab1cab4398260ec",
+    "download.js": "72b6dbc3ba54097d5f5fd1bf877ec512b49c27c9594e183bba49807a68e13258",
+    "style.css": "d37973aa5e5b84ffa92de4881ec22bcc2ba74427771ecc8b281f615beeef9d3f"
+  }
+}

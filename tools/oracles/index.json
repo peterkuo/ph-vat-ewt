@@ -1,0 +1,1127 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "ph-vat-ewt",
+  "r230Probes": {
+    "amount": {
+      "digits": 2,
+      "decimal": ".",
+      "group": ",",
+      "allowGrouping": false,
+      "allowSpaceGrouping": false,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "grouped": [
+        "100,000.00",
+        null
+      ],
+      "min": "0",
+      "max": "100000000000",
+      "extra": [
+        [
+          "0",
+          0
+        ],
+        [
+          "0.00",
+          0
+        ],
+        [
+          "100000",
+          10000000
+        ],
+        [
+          "100000.00",
+          10000000
+        ],
+        [
+          "123456.78",
+          12345678
+        ],
+        [
+          "-1.00",
+          null
+        ],
+        [
+          "100000.123",
+          null
+        ]
+      ],
+      "basis": "PH-VAT-EWT-AMOUNT: Strict non-negative PHP invoice amount parser (0.00..1000000000.00, 2 decimal places / centavos, ungrouped, unsigned)"
+    },
+    "fields": {
+      "amountField": {
+        "field": "amountPhp",
+        "outputId": "netCashPayablePhp",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "100000.00",
+          10700000
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-0.01",
+            null
+          ],
+          [
+            "1000000000.01",
+            null
+          ],
+          [
+            "100,000.00",
+            null
+          ],
+          [
+            "100000.123",
+            null
+          ]
+        ],
+        "basis": "Invoice amount in PHP (0.00..1000000000.00, ungrouped, <=2dp)"
+      },
+      "vatStatusField": {
+        "field": "vatStatus",
+        "outputId": "vatAmountPhp",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "nonvat",
+          0
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "vat10",
+            null
+          ],
+          [
+            "exempt",
+            null
+          ]
+        ],
+        "basis": "Taxpayer VAT status enum (vat12 / nonvat)"
+      },
+      "priceBasisField": {
+        "field": "priceBasis",
+        "outputId": "netSalesPhp",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "incl",
+          8928571
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "gross",
+            null
+          ],
+          [
+            "net",
+            null
+          ]
+        ],
+        "basis": "Input price basis enum (excl / incl)"
+      },
+      "ewtTierField": {
+        "field": "ewtTier",
+        "outputId": "ewtAmountPhp",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "prof15",
+          1500000
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "prof20",
+            null
+          ],
+          [
+            "custom",
+            null
+          ]
+        ],
+        "basis": "Statutory BIR EWT tier enum (none0 / goods1 / svc2 / rent5 / prof5 / prof10 / prof15)"
+      }
+    },
+    "boundaries": {
+      "zeroAmountBoundary": {
+        "field": "amountPhp",
+        "outputId": "netCashPayablePhp",
+        "evaluationDate": "2026-06-01",
+        "before": [
+          "0.00",
+          0
+        ],
+        "at": [
+          "0.01",
+          1
+        ],
+        "after": [
+          "1.00",
+          107
+        ],
+        "basis": "Zero-amount guard (0.00 yields 0 net cash & 0 bps without divide-by-zero) vs smallest centavo 0.01 and 1.00 PHP"
+      },
+      "vatHalfUpRounding": {
+        "field": "amountPhp",
+        "outputId": "vatAmountPhp",
+        "evaluationDate": "2026-06-01",
+        "before": [
+          "0.04",
+          0
+        ],
+        "at": [
+          "0.05",
+          1
+        ],
+        "after": [
+          "0.09",
+          1
+        ],
+        "basis": "12% VAT HALF_UP rounding on centavos: 4*12/100=0.48->0, 5*12/100=0.60->1, 9*12/100=1.08->1"
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "O01",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "100000.00",
+        "vatStatus": "vat12",
+        "priceBasis": "excl",
+        "ewtTier": "prof5"
+      },
+      "expected": {
+        "netSalesPhp": 10000000,
+        "vatAmountPhp": 1200000,
+        "grossInvoicePhp": 11200000,
+        "ewtAmountPhp": 500000,
+        "netCashPayablePhp": 10700000,
+        "vatRatePct": 12,
+        "ewtRatePct": 5,
+        "effectiveEwtOnGrossBps": 446,
+        "isVatRegistered": true,
+        "isVatInclusive": false,
+        "isCorpProf15": false
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "LAW-SPEC Case 1: Excl PHP 100,000, 12% VAT, 5% Ind. Prof. EWT (WI010) — Net 100,000 + 12% VAT 12,000 = Gross 112,000; 5% EWT on net = 5,000; Net Cash = 107,000"
+      ]
+    },
+    {
+      "id": "O02",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "112000.00",
+        "vatStatus": "vat12",
+        "priceBasis": "incl",
+        "ewtTier": "svc2"
+      },
+      "expected": {
+        "netSalesPhp": 10000000,
+        "vatAmountPhp": 1200000,
+        "grossInvoicePhp": 11200000,
+        "ewtAmountPhp": 200000,
+        "netCashPayablePhp": 11000000,
+        "vatRatePct": 12,
+        "ewtRatePct": 2,
+        "effectiveEwtOnGrossBps": 179,
+        "isVatRegistered": true,
+        "isVatInclusive": true,
+        "isCorpProf15": false
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "LAW-SPEC Case 2: Incl PHP 112,000, 12% VAT, 2% Contractor EWT (WC157) — 112,000 / 1.12 = Net 100,000, VAT 12,000; 2% EWT on net = 2,000; Net Cash = 110,000"
+      ]
+    },
+    {
+      "id": "O03",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "100000.00",
+        "vatStatus": "vat12",
+        "priceBasis": "excl",
+        "ewtTier": "prof10"
+      },
+      "expected": {
+        "netSalesPhp": 10000000,
+        "vatAmountPhp": 1200000,
+        "grossInvoicePhp": 11200000,
+        "ewtAmountPhp": 1000000,
+        "netCashPayablePhp": 10200000,
+        "ewtRatePct": 10,
+        "effectiveEwtOnGrossBps": 893,
+        "isCorpProf15": false
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "LAW-SPEC Case 3: Excl PHP 100,000, 12% VAT, 10% Prof. EWT (WC010/WI011) — Net 100,000 + VAT 12,000 = Gross 112,000; 10% EWT = 10,000; Net Cash = 102,000"
+      ]
+    },
+    {
+      "id": "O04",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "100000.00",
+        "vatStatus": "vat12",
+        "priceBasis": "excl",
+        "ewtTier": "prof15"
+      },
+      "expected": {
+        "netSalesPhp": 10000000,
+        "vatAmountPhp": 1200000,
+        "grossInvoicePhp": 11200000,
+        "ewtAmountPhp": 1500000,
+        "netCashPayablePhp": 9700000,
+        "ewtRatePct": 15,
+        "effectiveEwtOnGrossBps": 1339,
+        "isCorpProf15": true
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "LAW-SPEC Case 4: Excl PHP 100,000, 12% VAT, 15% Corp. Prof. EWT (WC011) — Net 100,000 + VAT 12,000 = Gross 112,000; 15% WC011 EWT = 15,000; Net Cash = 97,000"
+      ]
+    },
+    {
+      "id": "O05",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "50000.00",
+        "vatStatus": "nonvat",
+        "priceBasis": "excl",
+        "ewtTier": "prof5"
+      },
+      "expected": {
+        "netSalesPhp": 5000000,
+        "vatAmountPhp": 0,
+        "grossInvoicePhp": 5000000,
+        "ewtAmountPhp": 250000,
+        "netCashPayablePhp": 4750000,
+        "vatRatePct": 0,
+        "ewtRatePct": 5,
+        "effectiveEwtOnGrossBps": 500,
+        "isVatRegistered": false
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "LAW-SPEC Case 5: Non-VAT Excl PHP 50,000, 5% EWT — Non-VAT: VAT=0, Gross=50,000; 5% EWT=2,500; Net Cash=47,500"
+      ]
+    },
+    {
+      "id": "O06",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "112000.00",
+        "vatStatus": "vat12",
+        "priceBasis": "incl",
+        "ewtTier": "prof15"
+      },
+      "expected": {
+        "netSalesPhp": 10000000,
+        "vatAmountPhp": 1200000,
+        "grossInvoicePhp": 11200000,
+        "ewtAmountPhp": 1500000,
+        "netCashPayablePhp": 9700000,
+        "ewtRatePct": 15,
+        "isVatInclusive": true,
+        "isCorpProf15": true
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Incl PHP 112,000, 12% VAT, 15% Corp. Prof. EWT (WC011) — 112,000 / 1.12 = 100,000 net; 15% WC011 EWT = 15,000 (not 16,800 on gross); Net Cash = 97,000"
+      ]
+    },
+    {
+      "id": "O07",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "100000.00",
+        "vatStatus": "vat12",
+        "priceBasis": "excl",
+        "ewtTier": "goods1"
+      },
+      "expected": {
+        "netSalesPhp": 10000000,
+        "vatAmountPhp": 1200000,
+        "grossInvoicePhp": 11200000,
+        "ewtAmountPhp": 100000,
+        "netCashPayablePhp": 11100000,
+        "ewtRatePct": 1,
+        "effectiveEwtOnGrossBps": 89
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Excl PHP 100,000, 12% VAT, 1% Goods Supplier EWT (WC158) — 1% EWT on 100,000 net = 1,000; Net Cash = 111,000"
+      ]
+    },
+    {
+      "id": "O08",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "100000.00",
+        "vatStatus": "vat12",
+        "priceBasis": "excl",
+        "ewtTier": "svc2"
+      },
+      "expected": {
+        "netSalesPhp": 10000000,
+        "vatAmountPhp": 1200000,
+        "grossInvoicePhp": 11200000,
+        "ewtAmountPhp": 200000,
+        "netCashPayablePhp": 11000000,
+        "ewtRatePct": 2
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Excl PHP 100,000, 12% VAT, 2% Services EWT (WC157) — 2% EWT on 100,000 net = 2,000; Net Cash = 110,000"
+      ]
+    },
+    {
+      "id": "O09",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "100000.00",
+        "vatStatus": "vat12",
+        "priceBasis": "excl",
+        "ewtTier": "rent5"
+      },
+      "expected": {
+        "netSalesPhp": 10000000,
+        "vatAmountPhp": 1200000,
+        "grossInvoicePhp": 11200000,
+        "ewtAmountPhp": 500000,
+        "netCashPayablePhp": 10700000,
+        "ewtRatePct": 5
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Excl PHP 100,000, 12% VAT, 5% Rentals EWT (WC100) — 5% Rentals EWT on 100,000 net = 5,000; Net Cash = 107,000"
+      ]
+    },
+    {
+      "id": "O10",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "100000.00",
+        "vatStatus": "vat12",
+        "priceBasis": "excl",
+        "ewtTier": "none0"
+      },
+      "expected": {
+        "netSalesPhp": 10000000,
+        "vatAmountPhp": 1200000,
+        "grossInvoicePhp": 11200000,
+        "ewtAmountPhp": 0,
+        "netCashPayablePhp": 11200000,
+        "ewtRatePct": 0,
+        "effectiveEwtOnGrossBps": 0
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Excl PHP 100,000, 12% VAT, 0% No EWT (B2C) — 0% EWT: Net Cash equals Gross Invoice 112,000"
+      ]
+    },
+    {
+      "id": "O11",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "100000.00",
+        "vatStatus": "vat12",
+        "priceBasis": "incl",
+        "ewtTier": "prof5"
+      },
+      "expected": {
+        "netSalesPhp": 8928571,
+        "vatAmountPhp": 1071429,
+        "grossInvoicePhp": 10000000,
+        "ewtAmountPhp": 446429,
+        "netCashPayablePhp": 9553571
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Incl PHP 100,000, 12% VAT, 5% Ind. Prof. EWT (centavo conservation) — 100,000/1.12=89,285.71; VAT=10,714.29; 5% EWT=4,464.29; Net Cash=95,535.71"
+      ]
+    },
+    {
+      "id": "O12",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "100000.00",
+        "vatStatus": "vat12",
+        "priceBasis": "incl",
+        "ewtTier": "prof15"
+      },
+      "expected": {
+        "netSalesPhp": 8928571,
+        "vatAmountPhp": 1071429,
+        "grossInvoicePhp": 10000000,
+        "ewtAmountPhp": 1339286,
+        "netCashPayablePhp": 8660714,
+        "isCorpProf15": true
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Incl PHP 100,000, 12% VAT, 15% Corp. Prof. EWT (WC011) — 8928571*15/100=1339285.65->1339286; Net Cash=86,607.14"
+      ]
+    },
+    {
+      "id": "O13",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "100000.00",
+        "vatStatus": "vat12",
+        "priceBasis": "incl",
+        "ewtTier": "prof10"
+      },
+      "expected": {
+        "netSalesPhp": 8928571,
+        "vatAmountPhp": 1071429,
+        "grossInvoicePhp": 10000000,
+        "ewtAmountPhp": 892857,
+        "netCashPayablePhp": 9107143
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Incl PHP 100,000, 12% VAT, 10% Prof. EWT — 8928571*10/100=892857.1->892857; Net Cash=91,071.43"
+      ]
+    },
+    {
+      "id": "O14",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "100000.00",
+        "vatStatus": "vat12",
+        "priceBasis": "incl",
+        "ewtTier": "svc2"
+      },
+      "expected": {
+        "netSalesPhp": 8928571,
+        "vatAmountPhp": 1071429,
+        "grossInvoicePhp": 10000000,
+        "ewtAmountPhp": 178571,
+        "netCashPayablePhp": 9821429
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Incl PHP 100,000, 12% VAT, 2% Services EWT — 8928571*2/100=178571.42->178571; Net Cash=98,214.29"
+      ]
+    },
+    {
+      "id": "O15",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "100000.00",
+        "vatStatus": "vat12",
+        "priceBasis": "incl",
+        "ewtTier": "goods1"
+      },
+      "expected": {
+        "netSalesPhp": 8928571,
+        "vatAmountPhp": 1071429,
+        "grossInvoicePhp": 10000000,
+        "ewtAmountPhp": 89286,
+        "netCashPayablePhp": 9910714
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Incl PHP 100,000, 12% VAT, 1% Goods EWT — 8928571*1/100=89285.71->89286; Net Cash=99,107.14"
+      ]
+    },
+    {
+      "id": "O16",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "100000.00",
+        "vatStatus": "vat12",
+        "priceBasis": "incl",
+        "ewtTier": "rent5"
+      },
+      "expected": {
+        "netSalesPhp": 8928571,
+        "vatAmountPhp": 1071429,
+        "grossInvoicePhp": 10000000,
+        "ewtAmountPhp": 446429,
+        "netCashPayablePhp": 9553571
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Incl PHP 100,000, 12% VAT, 5% Rentals EWT — Rentals 5% matches prof5 numerically on 100k inclusive"
+      ]
+    },
+    {
+      "id": "O17",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "100000.00",
+        "vatStatus": "vat12",
+        "priceBasis": "incl",
+        "ewtTier": "none0"
+      },
+      "expected": {
+        "netSalesPhp": 8928571,
+        "vatAmountPhp": 1071429,
+        "grossInvoicePhp": 10000000,
+        "ewtAmountPhp": 0,
+        "netCashPayablePhp": 10000000
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Incl PHP 100,000, 12% VAT, 0% No EWT — 0% EWT inclusive: Net Cash equals 100,000.00"
+      ]
+    },
+    {
+      "id": "O18",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "50000.00",
+        "vatStatus": "nonvat",
+        "priceBasis": "excl",
+        "ewtTier": "prof15"
+      },
+      "expected": {
+        "netSalesPhp": 5000000,
+        "vatAmountPhp": 0,
+        "grossInvoicePhp": 5000000,
+        "ewtAmountPhp": 750000,
+        "netCashPayablePhp": 4250000,
+        "vatRatePct": 0,
+        "ewtRatePct": 15,
+        "effectiveEwtOnGrossBps": 1500,
+        "isCorpProf15": true
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Non-VAT Excl PHP 50,000, 15% Corp. Prof. EWT (WC011) — Non-VAT 50k * 15% = 7,500 EWT; Net Cash = 42,500"
+      ]
+    },
+    {
+      "id": "O19",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "50000.00",
+        "vatStatus": "nonvat",
+        "priceBasis": "incl",
+        "ewtTier": "svc2"
+      },
+      "expected": {
+        "netSalesPhp": 5000000,
+        "vatAmountPhp": 0,
+        "grossInvoicePhp": 5000000,
+        "ewtAmountPhp": 100000,
+        "netCashPayablePhp": 4900000,
+        "isVatRegistered": false,
+        "isVatInclusive": true
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Non-VAT Incl PHP 50,000, 2% Services EWT (incl ignored for Non-VAT) — Non-VAT does not divide by 1.12; VAT=0, EWT=1,000, Net Cash=49,000"
+      ]
+    },
+    {
+      "id": "O20",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "50000.00",
+        "vatStatus": "nonvat",
+        "priceBasis": "excl",
+        "ewtTier": "goods1"
+      },
+      "expected": {
+        "netSalesPhp": 5000000,
+        "vatAmountPhp": 0,
+        "grossInvoicePhp": 5000000,
+        "ewtAmountPhp": 50000,
+        "netCashPayablePhp": 4950000
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Non-VAT Excl PHP 50,000, 1% Goods EWT — 50k * 1% = 500; Net Cash = 49,500"
+      ]
+    },
+    {
+      "id": "O21",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "50000.00",
+        "vatStatus": "nonvat",
+        "priceBasis": "excl",
+        "ewtTier": "prof10"
+      },
+      "expected": {
+        "netSalesPhp": 5000000,
+        "vatAmountPhp": 0,
+        "grossInvoicePhp": 5000000,
+        "ewtAmountPhp": 500000,
+        "netCashPayablePhp": 4500000
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Non-VAT Excl PHP 50,000, 10% Prof. EWT — 50k * 10% = 5,000; Net Cash = 45,000"
+      ]
+    },
+    {
+      "id": "O22",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "50000.00",
+        "vatStatus": "nonvat",
+        "priceBasis": "excl",
+        "ewtTier": "rent5"
+      },
+      "expected": {
+        "netSalesPhp": 5000000,
+        "vatAmountPhp": 0,
+        "grossInvoicePhp": 5000000,
+        "ewtAmountPhp": 250000,
+        "netCashPayablePhp": 4750000
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Non-VAT Excl PHP 50,000, 5% Rentals EWT — 50k * 5% = 2,500; Net Cash = 47,500"
+      ]
+    },
+    {
+      "id": "O23",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "50000.00",
+        "vatStatus": "nonvat",
+        "priceBasis": "excl",
+        "ewtTier": "none0"
+      },
+      "expected": {
+        "netSalesPhp": 5000000,
+        "vatAmountPhp": 0,
+        "grossInvoicePhp": 5000000,
+        "ewtAmountPhp": 0,
+        "netCashPayablePhp": 5000000,
+        "effectiveEwtOnGrossBps": 0
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Non-VAT Excl PHP 50,000, 0% No EWT — Non-VAT 0% EWT: Net Cash = 50,000"
+      ]
+    },
+    {
+      "id": "O24",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "0.00",
+        "vatStatus": "vat12",
+        "priceBasis": "excl",
+        "ewtTier": "prof15"
+      },
+      "expected": {
+        "netSalesPhp": 0,
+        "vatAmountPhp": 0,
+        "grossInvoicePhp": 0,
+        "ewtAmountPhp": 0,
+        "netCashPayablePhp": 0,
+        "effectiveEwtOnGrossBps": 0
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Zero amount PHP 0.00 Excl, 12% VAT, 15% EWT — Zero invoice produces 0 across all monetary outputs and 0 bps"
+      ]
+    },
+    {
+      "id": "O25",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "0.00",
+        "vatStatus": "vat12",
+        "priceBasis": "incl",
+        "ewtTier": "svc2"
+      },
+      "expected": {
+        "netSalesPhp": 0,
+        "vatAmountPhp": 0,
+        "grossInvoicePhp": 0,
+        "ewtAmountPhp": 0,
+        "netCashPayablePhp": 0,
+        "effectiveEwtOnGrossBps": 0
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Zero amount PHP 0.00 Incl, 12% VAT, 2% EWT — Zero inclusive invoice produces 0 across all outputs"
+      ]
+    },
+    {
+      "id": "O26",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "0.01",
+        "vatStatus": "vat12",
+        "priceBasis": "excl",
+        "ewtTier": "prof15"
+      },
+      "expected": {
+        "netSalesPhp": 1,
+        "vatAmountPhp": 0,
+        "grossInvoicePhp": 1,
+        "ewtAmountPhp": 0,
+        "netCashPayablePhp": 1
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Smallest centavo PHP 0.01 Excl, 12% VAT, 15% EWT — 1 centavo: 12% VAT=0.12->0, 15% EWT=0.15->0, Net Cash=1"
+      ]
+    },
+    {
+      "id": "O27",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "1.12",
+        "vatStatus": "vat12",
+        "priceBasis": "incl",
+        "ewtTier": "prof15"
+      },
+      "expected": {
+        "netSalesPhp": 100,
+        "vatAmountPhp": 12,
+        "grossInvoicePhp": 112,
+        "ewtAmountPhp": 15,
+        "netCashPayablePhp": 97
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Exact PHP 1.12 Inclusive, 12% VAT, 15% Corp. Prof. EWT — 1.12/1.12=1.00 net, 0.12 VAT, 0.15 EWT, 0.97 Net Cash"
+      ]
+    },
+    {
+      "id": "O28",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "0.05",
+        "vatStatus": "vat12",
+        "priceBasis": "excl",
+        "ewtTier": "none0"
+      },
+      "expected": {
+        "netSalesPhp": 5,
+        "vatAmountPhp": 1,
+        "grossInvoicePhp": 6,
+        "ewtAmountPhp": 0,
+        "netCashPayablePhp": 6
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "HALF_UP rounding on 12% VAT (PHP 0.05 Excl, 0% EWT) — 5*12/100=0.60 rounds HALF_UP to 1 centavo; Gross=0.06"
+      ]
+    },
+    {
+      "id": "O29",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "0.10",
+        "vatStatus": "nonvat",
+        "priceBasis": "excl",
+        "ewtTier": "prof15"
+      },
+      "expected": {
+        "netSalesPhp": 10,
+        "vatAmountPhp": 0,
+        "grossInvoicePhp": 10,
+        "ewtAmountPhp": 2,
+        "netCashPayablePhp": 8
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "HALF_UP exact 0.5 tie on 15% EWT (PHP 0.10 Non-VAT) — 10*15/100=1.50 rounds HALF_UP to 2 centavos; Net Cash=0.08"
+      ]
+    },
+    {
+      "id": "O30",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "720000.00",
+        "vatStatus": "vat12",
+        "priceBasis": "excl",
+        "ewtTier": "prof10"
+      },
+      "expected": {
+        "netSalesPhp": 72000000,
+        "vatAmountPhp": 8640000,
+        "grossInvoicePhp": 80640000,
+        "ewtAmountPhp": 7200000,
+        "netCashPayablePhp": 73440000
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Corporate EWT threshold PHP 720,000.00 Excl, 12% VAT, 10% WC010 — Corp <=720k at 10% WC010: VAT=86,400, Gross=806,400, EWT=72,000, Net Cash=734,400"
+      ]
+    },
+    {
+      "id": "O31",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "720000.01",
+        "vatStatus": "vat12",
+        "priceBasis": "excl",
+        "ewtTier": "prof15"
+      },
+      "expected": {
+        "netSalesPhp": 72000001,
+        "vatAmountPhp": 8640000,
+        "grossInvoicePhp": 80640001,
+        "ewtAmountPhp": 10800000,
+        "netCashPayablePhp": 69840001,
+        "isCorpProf15": true
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Above PHP 720,000 threshold (PHP 720,000.01 Excl, 12% VAT, 15% WC011) — Corp >720k at 15% WC011: VAT=86,400.00, Gross=806,400.01, EWT=108,000.00, Net Cash=698,400.01"
+      ]
+    },
+    {
+      "id": "O32",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "3000000.00",
+        "vatStatus": "vat12",
+        "priceBasis": "excl",
+        "ewtTier": "prof5"
+      },
+      "expected": {
+        "netSalesPhp": 300000000,
+        "vatAmountPhp": 36000000,
+        "grossInvoicePhp": 336000000,
+        "ewtAmountPhp": 15000000,
+        "netCashPayablePhp": 321000000
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Individual VAT threshold PHP 3,000,000.00 Excl, 12% VAT, 5% WI010 — 3M net + 360k VAT = 3.36M gross; 5% EWT = 150k; Net Cash = 3.21M"
+      ]
+    },
+    {
+      "id": "O33",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "10000000.00",
+        "vatStatus": "vat12",
+        "priceBasis": "excl",
+        "ewtTier": "prof15"
+      },
+      "expected": {
+        "netSalesPhp": 1000000000,
+        "vatAmountPhp": 120000000,
+        "grossInvoicePhp": 1120000000,
+        "ewtAmountPhp": 150000000,
+        "netCashPayablePhp": 970000000,
+        "isCorpProf15": true
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "Enterprise corporate invoice PHP 10,000,000.00 Excl, 12% VAT, 15% WC011 — 10M net + 1.2M VAT = 11.2M gross; 15% EWT = 1.5M; Net Cash = 9.7M"
+      ]
+    },
+    {
+      "id": "O34",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "ph-vat-ewt-2026",
+      "input": {
+        "amountPhp": "123456.78",
+        "vatStatus": "vat12",
+        "priceBasis": "incl",
+        "ewtTier": "prof15"
+      },
+      "expected": {
+        "netSalesPhp": 11022927,
+        "vatAmountPhp": 1322751,
+        "grossInvoicePhp": 12345678,
+        "ewtAmountPhp": 1653439,
+        "netCashPayablePhp": 10692239,
+        "isCorpProf15": true
+      },
+      "sourceRefs": [
+        "https://www.bir.gov.ph/index.php/tax-information/value-added-tax.html"
+      ],
+      "derivation": [
+        "High-precision inclusive PHP 123,456.78, 12% VAT, 15% WC011 — 12345678*100/112=11022926.7857->11022927; VAT=1322751; 15% EWT=1653439.05->1653439; Net Cash=106,922.39"
+      ]
+    }
+  ]
+}

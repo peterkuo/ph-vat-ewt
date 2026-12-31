@@ -1,0 +1,193 @@
+{
+  "amount": {
+    "digits": 2,
+    "decimal": ".",
+    "group": ",",
+    "allowGrouping": false,
+    "allowSpaceGrouping": false,
+    "signed": false,
+    "empty": null,
+    "zero": 0,
+    "grouped": [
+      "100,000.00",
+      null
+    ],
+    "min": "0",
+    "max": "100000000000",
+    "extra": [
+      [
+        "0",
+        0
+      ],
+      [
+        "0.00",
+        0
+      ],
+      [
+        "100000",
+        10000000
+      ],
+      [
+        "100000.00",
+        10000000
+      ],
+      [
+        "123456.78",
+        12345678
+      ],
+      [
+        "-1.00",
+        null
+      ],
+      [
+        "100000.123",
+        null
+      ]
+    ],
+    "basis": "PH-VAT-EWT-AMOUNT: Strict non-negative PHP invoice amount parser (0.00..1000000000.00, 2 decimal places / centavos, ungrouped, unsigned)"
+  },
+  "fields": {
+    "amountField": {
+      "field": "amountPhp",
+      "outputId": "netCashPayablePhp",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "100000.00",
+        10700000
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "-0.01",
+          null
+        ],
+        [
+          "1000000000.01",
+          null
+        ],
+        [
+          "100,000.00",
+          null
+        ],
+        [
+          "100000.123",
+          null
+        ]
+      ],
+      "basis": "Invoice amount in PHP (0.00..1000000000.00, ungrouped, <=2dp)"
+    },
+    "vatStatusField": {
+      "field": "vatStatus",
+      "outputId": "vatAmountPhp",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "nonvat",
+        0
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "vat10",
+          null
+        ],
+        [
+          "exempt",
+          null
+        ]
+      ],
+      "basis": "Taxpayer VAT status enum (vat12 / nonvat)"
+    },
+    "priceBasisField": {
+      "field": "priceBasis",
+      "outputId": "netSalesPhp",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "incl",
+        8928571
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "gross",
+          null
+        ],
+        [
+          "net",
+          null
+        ]
+      ],
+      "basis": "Input price basis enum (excl / incl)"
+    },
+    "ewtTierField": {
+      "field": "ewtTier",
+      "outputId": "ewtAmountPhp",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "prof15",
+        1500000
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "prof20",
+          null
+        ],
+        [
+          "custom",
+          null
+        ]
+      ],
+      "basis": "Statutory BIR EWT tier enum (none0 / goods1 / svc2 / rent5 / prof5 / prof10 / prof15)"
+    }
+  },
+  "boundaries": {
+    "zeroAmountBoundary": {
+      "field": "amountPhp",
+      "outputId": "netCashPayablePhp",
+      "evaluationDate": "2026-06-01",
+      "before": [
+        "0.00",
+        0
+      ],
+      "at": [
+        "0.01",
+        1
+      ],
+      "after": [
+        "1.00",
+        107
+      ],
+      "basis": "Zero-amount guard (0.00 yields 0 net cash & 0 bps without divide-by-zero) vs smallest centavo 0.01 and 1.00 PHP"
+    },
+    "vatHalfUpRounding": {
+      "field": "amountPhp",
+      "outputId": "vatAmountPhp",
+      "evaluationDate": "2026-06-01",
+      "before": [
+        "0.04",
+        0
+      ],
+      "at": [
+        "0.05",
+        1
+      ],
+      "after": [
+        "0.09",
+        1
+      ],
+      "basis": "12% VAT HALF_UP rounding on centavos: 4*12/100=0.48->0, 5*12/100=0.60->1, 9*12/100=1.08->1"
+    }
+  }
+}

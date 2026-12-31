@@ -1,0 +1,64 @@
+{
+  "slug": "ph-vat-ewt",
+  "region": "PH",
+  "modelFamily": "M04",
+  "defaultLang": "en",
+  "themeColor": "#1d4ed8",
+  "bgColor": "#f7f7f4",
+  "displayNameEn": "PH VAT 12% & EWT Invoice (Philippines)",
+  "displayNameZh": "菲律賓 VAT 12% 與預扣 EWT 發票試算",
+  "shortName": "PH VAT 12% & EWT",
+  "descriptionEn": "Calculate 2026 Philippines BIR 12% VAT (inclusive/exclusive) and Expanded Withholding Tax (EWT 1%/2%/5%/10%/15% Corporate Professional WC011) on VAT-exclusive net base with exact BIR Form 2307 net cash payable offline.",
+  "langs": ["en", "tl", "zh-TW"],
+  "presets": {
+    "prof5_100k": {
+      "amountPhp": "100000.00",
+      "vatStatus": "vat12",
+      "priceBasis": "excl",
+      "ewtTier": "prof5"
+    },
+    "svc2_incl112k": {
+      "amountPhp": "112000.00",
+      "vatStatus": "vat12",
+      "priceBasis": "incl",
+      "ewtTier": "svc2"
+    },
+    "corp15_100k": {
+      "amountPhp": "100000.00",
+      "vatStatus": "vat12",
+      "priceBasis": "excl",
+      "ewtTier": "prof15"
+    },
+    "nonvat5_50k": {
+      "amountPhp": "50000.00",
+      "vatStatus": "nonvat",
+      "priceBasis": "excl",
+      "ewtTier": "prof5"
+    }
+  },
+  "directoryNames": {
+    "en": "PH VAT 12% & EWT Invoice (Philippines)",
+    "zh-TW": "菲律賓 VAT 12% 與預扣 EWT 發票試算",
+    "zh-CN": "菲律宾 VAT 12% 与预扣 EWT 发票计算",
+    "ja": "フィリピンVAT 12%・源泉税EWT計算",
+    "ko": "필리핀 VAT 12%·원천세 EWT 계산기",
+    "es": "IVA 12% y retención EWT (Filipinas)",
+    "pt": "IVA 12% e retenção EWT (Filipinas)",
+    "fr": "TVA 12 % et retenue EWT (Philippines)",
+    "de": "MwSt. 12% & Quellensteuer EWT (Philippinen)",
+    "it": "IVA 12% e ritenuta EWT (Filippine)",
+    "ru": "НДС 12% и налог EWT (Филиппины)",
+    "tr": "KDV %12 ve EWT Stopaj (Filipinler)",
+    "ar": "ضريبة القيمة المضافة 12% وEWT (الفلبين)",
+    "hi": "फिलीपींस VAT 12% व EWT कर कैलकुलेटर",
+    "bn": "ফিলিপাইন VAT 12% ও EWT কর হিসাব",
+    "id": "PPN 12% & Pajak EWT (Filipina)",
+    "vi": "Thuế GTGT 12% & Khấu trừ EWT (Philippines)",
+    "th": "ภาษี VAT 12% และหัก ณ ที่จ่าย EWT (ฟิลิปปินส์)"
+  },
+  "lawScopeZh": "菲律賓國稅局（BIR）2026 12% VAT（含稅／未稅換算）與擴大預扣稅 EWT（0%/1%/2%/5%/10%/15% 法人專業費 WC011，嚴格以未稅基數計提）與 Form 2307 實收淨額之桌機雙欄、手機觸控與 A4 列印",
+  "taskSummaryZh": "菲律賓 BIR 12% VAT、EWT 預扣稅（含 15% WC011）與 Form 2307 2026 即時試算、情境預設、CSV 匯出與 A4 列印",
+  "phoneMinimumZh": "觸控目標 ≥ 44px，首屏即見 3 項核心 KPI 指標（實收現金淨額、預扣稅 EWT、12% VAT 稅額）與完整明細",
+  "phoneReasonZh": "行動裝置快速試算菲律賓發票 12% VAT、BIR Form 2307 各級 EWT 與實收現金",
+  "desktopReasonZh": "桌面瀏覽器核對 2026 BIR 12% VAT 與 EWT（含 15% WC011）試算明細、匯出 CSV 與 A4 列印存檔"
+}

@@ -1,0 +1,59 @@
+{
+  "version": "1.1.0",
+  "sourceVersion": "calculator-kit-1.1.0",
+  "shared": [
+    "calc-kit.js",
+    "tools/calculator-kit/calc-kit.css",
+    "tools/calculator-kit/runtime/json-schema-check.mjs",
+    "tools/calculator-kit/runtime/numeric.mjs",
+    "tools/calculator-kit/runtime/calendar.mjs",
+    "tools/calculator-kit/runtime/guardrails.mjs",
+    "tools/calculator-kit/runtime/primitives.mjs",
+    "tools/calculator-kit/runtime/validate.mjs",
+    "tools/calculator-kit/runtime/engine.mjs",
+    "tools/calculator-kit/runtime/runtime-ui.mjs"
+  ],
+  "artifacts": [
+    "calc-descriptor.js",
+    "tools/calculator-kit/descriptor.json",
+    "tools/calculator-kit/calculator-kit.lock.json",
+    "tools/oracles/index.json"
+  ],
+  "checks": {
+    "amountInput": {
+      "kind": "amount",
+      "basis": "PH-VAT-EWT-AMOUNT: Strict non-negative PHP invoice amount parser (0.00..1000000000.00, 2 decimal places / centavos, ungrouped, unsigned)",
+      "regional": true
+    },
+    "amountField": {
+      "kind": "field",
+      "basis": "Invoice amount in PHP (0.00..1000000000.00, ungrouped, <=2dp)",
+      "regional": true
+    },
+    "vatStatusField": {
+      "kind": "field",
+      "basis": "Taxpayer VAT status enum (vat12 / nonvat)",
+      "regional": true
+    },
+    "priceBasisField": {
+      "kind": "field",
+      "basis": "Input price basis enum (excl / incl)",
+      "regional": true
+    },
+    "ewtTierField": {
+      "kind": "field",
+      "basis": "Statutory BIR EWT tier enum (none0 / goods1 / svc2 / rent5 / prof5 / prof10 / prof15)",
+      "regional": true
+    },
+    "zeroAmountBoundary": {
+      "kind": "boundary",
+      "basis": "Zero-amount guard (0.00 yields 0 net cash & 0 bps without divide-by-zero) vs smallest centavo 0.01 and 1.00 PHP",
+      "regional": true
+    },
+    "vatHalfUpRounding": {
+      "kind": "boundary",
+      "basis": "12% VAT HALF_UP rounding on centavos: 4*12/100=0.48->0, 5*12/100=0.60->1, 9*12/100=1.08->1",
+      "regional": true
+    }
+  }
+}
