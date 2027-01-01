@@ -91,7 +91,8 @@ const messages = {
     clearCorruptOnly: 'Clear corrupt data only',
     resetInputsToo: 'Clear data & reset inputs',
     clearFailedNotice: 'Could not clear browser storage — retry below.',
-    retryClear: 'Retry clear'
+    retryClear: 'Retry clear',
+    shareApp: "Share this app"
   },
   tl: {
     title: 'PH VAT 12% at EWT Invoice (2026)',
@@ -183,7 +184,8 @@ const messages = {
     clearCorruptOnly: 'Burahin lamang ang sirang data',
     resetInputsToo: 'Burahin at i-reset ang input',
     clearFailedNotice: 'Hindi mabura ang storage — subukan muli.',
-    retryClear: 'Subukan muli'
+    retryClear: 'Subukan muli',
+    shareApp: "Ibahagi ang app na ito"
   },
   'zh-TW': {
     title: '菲律賓 VAT 12% 與預扣 EWT 發票試算 (2026)',
@@ -275,7 +277,8 @@ const messages = {
     clearCorruptOnly: '僅清除損毀資料',
     resetInputsToo: '清除資料並重設輸入',
     clearFailedNotice: '無法清除瀏覽器儲存 — 請重試。',
-    retryClear: '重試清除'
+    retryClear: '重試清除',
+    shareApp: "分享這個 App"
   }
 };
 

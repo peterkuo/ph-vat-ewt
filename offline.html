@@ -10,7 +10,7 @@
   <meta property="og:title" content="PH VAT 12% &amp; EWT Invoice (Philippines)">
   <meta property="og:description" content="Offline 2026 Philippines BIR calculator for 12% VAT, Form 2307 EWT (including 15% Corporate Professional WC011), and exact net cash payable.">
   <title>PH VAT 12% &amp; EWT Invoice (2026)</title>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VO2MZM55yTqYH2Tlr+QYtSkuEhAGN0QuYmzbV5qGERU=' 'sha256-llVafJnh8AWX98WkLi5Nl3Xg6UntIa26SBK7EH0kWbI=' 'sha256-U7ua/l4b+vHYZNe3eYLVJKaG3QQRcmJ9ae159QWpm/A=' 'sha256-kbJT3jS6JZfoYqIceQNxvaJZbDXIPieonQOqI9PDEHU=' 'sha256-y01mApJenyn2d/6r/yl5GOYRbdN0bETXlW5Z1EzV1hc=' 'sha256-gcXSxp+V/hQfv6BsOFAO594a43HRM/76kOeE8BNOsWg=' 'sha256-OrKE0NYM/9o6eXk7vQzIOYR1Pj5Bw+wD+P+asK5Lq10='; style-src 'sha256-lxukCaiqsaaZgjir75HGygt+DVcsxzSbvCAdxYGzz6g='; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ygKk0kfOO4kMb8Lrw1f1tyJwpFjssZFhUEyEz9ff7rY=' 'sha256-Ejp7JnL0fHZZ9Q1sO2Cj6rOgE7a2Qt7BlPeHfVZvSSI=' 'sha256-U7ua/l4b+vHYZNe3eYLVJKaG3QQRcmJ9ae159QWpm/A=' 'sha256-kbJT3jS6JZfoYqIceQNxvaJZbDXIPieonQOqI9PDEHU=' 'sha256-y01mApJenyn2d/6r/yl5GOYRbdN0bETXlW5Z1EzV1hc=' 'sha256-gcXSxp+V/hQfv6BsOFAO594a43HRM/76kOeE8BNOsWg=' 'sha256-FiWoia1HzmlmdoqkhjNPjfsSQ+e7JAIFgr1uiHghfNs='; style-src 'sha256-lxukCaiqsaaZgjir75HGygt+DVcsxzSbvCAdxYGzz6g='; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="robots" content="noindex">
   <style>
 :root {
@@ -627,9 +627,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.</pre></details> · <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer">webApps</a></p>
     <p data-text="fixedVersion"></p>
-  </dialog>
+    <p class="help-share-row"><button type="button" id="helpShareApp" class="help-share-app" data-text="shareApp">Share this app</button></p>
+</dialog>
 <script>
-const RELEASE = 'v002';
+const RELEASE = 'v003';
 </script>
 <script>
 'use strict';
@@ -725,7 +726,8 @@ const messages = {
     clearCorruptOnly: 'Clear corrupt data only',
     resetInputsToo: 'Clear data & reset inputs',
     clearFailedNotice: 'Could not clear browser storage — retry below.',
-    retryClear: 'Retry clear'
+    retryClear: 'Retry clear',
+    shareApp: "Share this app"
   },
   tl: {
     title: 'PH VAT 12% at EWT Invoice (2026)',
@@ -817,7 +819,8 @@ const messages = {
     clearCorruptOnly: 'Burahin lamang ang sirang data',
     resetInputsToo: 'Burahin at i-reset ang input',
     clearFailedNotice: 'Hindi mabura ang storage — subukan muli.',
-    retryClear: 'Subukan muli'
+    retryClear: 'Subukan muli',
+    shareApp: "Ibahagi ang app na ito"
   },
   'zh-TW': {
     title: '菲律賓 VAT 12% 與預扣 EWT 發票試算 (2026)',
@@ -909,7 +912,8 @@ const messages = {
     clearCorruptOnly: '僅清除損毀資料',
     resetInputsToo: '清除資料並重設輸入',
     clearFailedNotice: '無法清除瀏覽器儲存 — 請重試。',
-    retryClear: '重試清除'
+    retryClear: '重試清除',
+    shareApp: "分享這個 App"
   }
 };
 
@@ -8379,6 +8383,20 @@ function mountCalculatorWorkbench(config) {
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
+})();
+
+;(() => {
+  const b = typeof document !== 'undefined' && document.getElementById('helpShareApp');
+  if (!b || b.dataset.boundShareApp) return;
+  b.dataset.boundShareApp = '1';
+  b.addEventListener('click', async () => {
+    const u = (location.protocol === 'http:' || location.protocol === 'https:') ? (location.origin + location.pathname) : location.href;
+    const title = document.title || '';
+    try {
+      if (navigator.share) { await navigator.share({ title, url: u }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(u); } catch { window.prompt('URL', u); }
+  });
 })();
 </script>
 </body>
